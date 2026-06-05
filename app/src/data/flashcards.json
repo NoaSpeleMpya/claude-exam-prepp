@@ -1,0 +1,146 @@
+[
+  {
+    "id": "csa-fc-1",
+    "scenario": "customer-support-agent",
+    "front": "What is the primary role of a Claude-powered customer support agent?",
+    "back": "To handle customer queries autonomously end-to-end - retrieving context, generating responses, and escalating to a human only when necessary."
+  },
+  {
+    "id": "csa-fc-2",
+    "scenario": "customer-support-agent",
+    "front": "Why is a system prompt essential in a customer support agent deployment?",
+    "back": "It sets the operator context: tone, scope, allowed actions, and escalation rules - constraining Claude to behave appropriately for the specific product."
+  },
+  {
+    "id": "csa-fc-3",
+    "scenario": "customer-support-agent",
+    "front": "How should a customer support agent handle a request it cannot fulfil?",
+    "back": "Acknowledge the limitation clearly and offer a concrete next step - such as escalating to a human agent or directing the user to the right channel."
+  },
+  {
+    "id": "csa-fc-4",
+    "scenario": "customer-support-agent",
+    "front": "What tool type is most useful for a support agent that needs to look up order status?",
+    "back": "A retrieval tool that queries a database or API and returns structured data Claude can summarise in its response."
+  },
+  {
+    "id": "cgcc-fc-1",
+    "scenario": "code-generation-claude-code",
+    "front": "What distinguishes Claude Code from a standard chat interface for coding?",
+    "back": "Claude Code can read, write, and execute files directly in the terminal - it acts as an autonomous coding agent, not just a suggestion engine."
+  },
+  {
+    "id": "cgcc-fc-2",
+    "scenario": "code-generation-claude-code",
+    "front": "How does Claude Code handle multi-file refactors?",
+    "back": "It reads the relevant files, plans the changes, edits each file, and can run tests to verify correctness - all within a single agentic loop."
+  },
+  {
+    "id": "cgcc-fc-3",
+    "scenario": "code-generation-claude-code",
+    "front": "What is a CLAUDE.md file used for?",
+    "back": "Project-level instructions for Claude Code - conventions, commands, and context that guide its behaviour across the entire codebase."
+  },
+  {
+    "id": "cgcc-fc-4",
+    "scenario": "code-generation-claude-code",
+    "front": "Why should you review Claude Code's proposed changes before applying them?",
+    "back": "Claude Code can misunderstand intent or introduce subtle bugs. Human review is the last safety layer before changes are committed."
+  },
+  {
+    "id": "mar-fc-1",
+    "scenario": "multi-agent-research",
+    "front": "What advantage does a multi-agent research system have over a single agent?",
+    "back": "Parallel specialisation - multiple agents can search, summarise, and cross-check sources simultaneously, reducing latency and improving coverage."
+  },
+  {
+    "id": "mar-fc-2",
+    "scenario": "multi-agent-research",
+    "front": "What is the orchestrator's job in a multi-agent research pipeline?",
+    "back": "To decompose the research question, assign subtasks to subagents, collect their outputs, and synthesise a final answer."
+  },
+  {
+    "id": "mar-fc-3",
+    "scenario": "multi-agent-research",
+    "front": "How should a research orchestrator handle conflicting findings from two subagents?",
+    "back": "Surface the conflict explicitly in the synthesis, note the source of each claim, and flag uncertainty rather than silently picking one answer."
+  },
+  {
+    "id": "mar-fc-4",
+    "scenario": "multi-agent-research",
+    "front": "Why is prompt caching especially valuable in multi-agent research systems?",
+    "back": "Subagents often share a large common context (system prompt, source documents). Caching that shared prefix avoids redundant token processing across every subagent call."
+  },
+  {
+    "id": "dp-fc-1",
+    "scenario": "developer-productivity",
+    "front": "Name two developer workflow tasks where Claude can reduce toil.",
+    "back": "Writing boilerplate code and generating commit messages / PR descriptions from diffs."
+  },
+  {
+    "id": "dp-fc-2",
+    "scenario": "developer-productivity",
+    "front": "What makes Claude useful for code review beyond spotting bugs?",
+    "back": "It can explain the reasoning behind a change, suggest naming improvements, flag style inconsistencies, and summarise the diff for reviewers."
+  },
+  {
+    "id": "dp-fc-3",
+    "scenario": "developer-productivity",
+    "front": "How can Claude help onboard a developer to an unfamiliar codebase?",
+    "back": "By reading key files and generating plain-language explanations of architecture, data flow, and conventions - personalised to the developer's questions."
+  },
+  {
+    "id": "dp-fc-4",
+    "scenario": "developer-productivity",
+    "front": "What risk should you mitigate when using Claude to generate documentation?",
+    "back": "Hallucinated details - always verify generated docs against the actual code, especially for function signatures, return types, and edge cases."
+  },
+  {
+    "id": "cicd-fc-1",
+    "scenario": "ci-cd-integration",
+    "front": "What is a common use of Claude Code in a CI pipeline?",
+    "back": "Automated PR review - Claude analyses the diff and posts inline comments on bugs, style issues, or missing tests before a human reviews."
+  },
+  {
+    "id": "cicd-fc-2",
+    "scenario": "ci-cd-integration",
+    "front": "Why is a read-only tool set recommended for CI-integrated Claude agents?",
+    "back": "CI runs are automated and unsupervised. Limiting Claude to read-only tools prevents accidental writes or destructive actions in production systems."
+  },
+  {
+    "id": "cicd-fc-3",
+    "scenario": "ci-cd-integration",
+    "front": "How can Claude help reduce flaky test noise in CI?",
+    "back": "By analysing test output logs to distinguish genuine failures from infrastructure flakiness, and summarising actionable findings for the developer."
+  },
+  {
+    "id": "cicd-fc-4",
+    "scenario": "ci-cd-integration",
+    "front": "What should you store the Anthropic API key as in a CI environment?",
+    "back": "A secret environment variable - never hardcoded in config files or printed in logs."
+  },
+  {
+    "id": "sde-fc-1",
+    "scenario": "structured-data-extraction",
+    "front": "What Claude feature is best suited for returning structured data in a guaranteed schema?",
+    "back": "Tool use - defining a tool whose `input_schema` matches the desired output shape forces Claude to return valid structured JSON."
+  },
+  {
+    "id": "sde-fc-2",
+    "scenario": "structured-data-extraction",
+    "front": "Why is JSON mode alone insufficient for strict data extraction?",
+    "back": "JSON mode guarantees valid JSON syntax but not schema compliance - field names, types, and required properties are not enforced without a schema."
+  },
+  {
+    "id": "sde-fc-3",
+    "scenario": "structured-data-extraction",
+    "front": "How do you handle optional fields when extracting structured data?",
+    "back": "Mark them as non-required in the JSON Schema and instruct Claude to return `null` when the field is absent in the source text."
+  },
+  {
+    "id": "sde-fc-4",
+    "scenario": "structured-data-extraction",
+    "front": "What pre-processing step improves extraction accuracy on long documents?",
+    "back": "Chunking - splitting the document into smaller segments so each extraction call focuses on a manageable, relevant portion of the text."
+  }
+]

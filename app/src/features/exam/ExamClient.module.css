@@ -1,0 +1,159 @@
+/* QUIZ HEADER */
+.quizHeader {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* SCENARIO GROUPS */
+.scenarioGroups {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 1.5rem;
+}
+
+.scenarioGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.scenarioLabel {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--color-text);
+  width: 200px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scenarioDots {
+  display: flex;
+  gap: 0.25rem;
+}
+
+/* QUESTION DOTS */
+.questionDot {
+  width: 22px;
+  height: 22px;
+  border-radius: 3px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.6rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background 0.15s, color 0.15s, border-color 0.15s, outline 0.15s;
+  flex-shrink: 0;
+}
+
+.questionDot:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.questionDotAnswered {
+  background: rgba(196, 122, 255, 0.28);
+  color: var(--color-text);
+  border-color: var(--color-accent);
+}
+
+.questionDotAnswered:hover {
+  opacity: 0.85;
+}
+
+.questionDotCurrent {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* SUBMIT COLUMN */
+.submitCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.timerCompact {
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+}
+
+.timerCompactWarning {
+  color: var(--color-error);
+}
+
+/* NAVIGATION ROW */
+.navRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.5rem;
+  gap: 1rem;
+}
+
+.navCounter {
+  font-size: 0.9rem;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+/* BUTTONS */
+.btn {
+  padding: 0.6rem 1.5rem;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s, border-color 0.15s, color 0.15s;
+  text-decoration: none;
+  display: inline-block;
+  border: none;
+}
+
+.btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.btn:not(:disabled):hover {
+  opacity: 0.85;
+}
+
+.btnPrimary {
+  background: var(--color-accent);
+  color: #0f0f13;
+}
+
+.btnSecondary {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+}
+
+.btnSecondary:not(:disabled):hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  opacity: 1;
+}
+
+/* EMPTY STATE */
+.empty {
+  color: var(--color-muted);
+  font-style: italic;
+  text-align: center;
+  padding: 3rem 0;
+}

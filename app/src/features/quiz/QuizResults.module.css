@@ -1,0 +1,345 @@
+/* RESULTS */
+.results {
+  padding-bottom: 2rem;
+}
+
+/* RESULTS TOP */
+.resultsTop {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-around;
+  margin-bottom: 1.5rem;
+}
+
+/* SCORE BLOCK */
+.scoreBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.scoreNumber {
+  font-size: 3.5rem;
+  font-weight: 800;
+  color: var(--color-accent);
+  line-height: 1;
+  margin-bottom: 0.4rem;
+}
+
+.scoreLabel {
+  font-size: 1rem;
+  color: var(--color-muted);
+  margin: 0;
+}
+
+/* QUESTION BOX GRID */
+.questionBoxGrid {
+  display: grid;
+  grid-template-columns: repeat(5, 56px);
+  grid-auto-rows: 56px;
+  gap: 12px;
+}
+
+.questionBox {
+  width: 56px;
+  height: 56px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.15s;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.questionBox:hover {
+  opacity: 0.72;
+}
+
+.questionBoxCorrect {
+  background: rgba(74, 222, 128, 0.28);
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.questionBoxWrong {
+  background: rgba(248, 113, 113, 0.28);
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+/* COLLAPSIBLE SECTIONS */
+.collapseSection {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  margin-bottom: 0.75rem;
+  overflow: hidden;
+}
+
+.collapseHeader {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1.25rem;
+  background: var(--color-surface);
+  border: none;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-text);
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.collapseHeader:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.collapseHeaderCorrect {
+  border-left: 3px solid var(--color-success);
+}
+
+.collapseHeaderWrong {
+  border-left: 3px solid var(--color-error);
+}
+
+.chevron {
+  display: inline-block;
+  transition: transform 0.2s;
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+/* RESULTS LIST */
+.resultsList {
+  list-style: none;
+  padding: 1rem;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.resultItem {
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.resultCorrect {
+  border-color: var(--color-success);
+  background: rgba(74, 222, 128, 0.05);
+}
+
+.resultWrong {
+  border-color: var(--color-error);
+  background: rgba(248, 113, 113, 0.05);
+}
+
+.resultQuestion {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+.resultNum {
+  color: var(--color-accent);
+  font-weight: 700;
+  margin-right: 0.25rem;
+}
+
+.resultMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.iconCorrect {
+  color: var(--color-success);
+  font-weight: 700;
+}
+
+.iconWrong {
+  color: var(--color-error);
+  font-weight: 700;
+}
+
+.resultCorrectAnswer {
+  font-size: 0.875rem;
+  color: var(--color-success);
+  padding-left: 1.25rem;
+}
+
+.resultExplanation {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+  line-height: 1.6;
+  margin: 0;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--color-border);
+}
+
+/* SCORE ACTIONS */
+.scoreActions {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+/* BUTTONS */
+.btn {
+  padding: 0.6rem 1.5rem;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s, border-color 0.15s, color 0.15s;
+  text-decoration: none;
+  display: inline-block;
+  border: none;
+}
+
+.btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.btn:not(:disabled):hover {
+  opacity: 0.85;
+}
+
+.btnPrimary {
+  background: var(--color-accent);
+  color: #0f0f13;
+}
+
+.btnSecondary {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+}
+
+.btnSecondary:not(:disabled):hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  opacity: 1;
+}
+
+/* MODAL */
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.detailModal {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  min-width: 300px;
+  max-width: 580px;
+  width: 92%;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+
+.modalTitle {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.modalClose {
+  background: none;
+  border: none;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0.15rem 0.35rem;
+  border-radius: 4px;
+  transition: color 0.15s;
+}
+
+.modalClose:hover {
+  color: var(--color-text);
+}
+
+.detailQuestion {
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--color-text);
+  margin: 0 0 1.25rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.detailOptions {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.detailOption {
+  padding: 0.6rem 0.9rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  font-size: 0.875rem;
+  color: var(--color-text);
+}
+
+.detailOptionCorrect {
+  border-color: var(--color-success);
+  background: rgba(74, 222, 128, 0.1);
+  color: var(--color-success);
+}
+
+.detailOptionWrong {
+  border-color: var(--color-error);
+  background: rgba(248, 113, 113, 0.1);
+  color: var(--color-error);
+}
+
+.detailExplanation {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+  line-height: 1.6;
+  margin: 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}

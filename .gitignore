@@ -14,8 +14,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+scripts/lib/
+scripts/lib64/
 parts/
 sdist/
 var/
@@ -203,6 +203,9 @@ cython_debug/
 # Temporary file for partial code execution
 tempCodeRunnerFile.py
 
+# Overview orchestrator intermediate artifacts
+scripts/.overview_run/
+
 # Ruff stuff:
 .ruff_cache/
 
@@ -216,3 +219,27 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ── Node.js / Next.js ──────────────────────────────────────────────────────
+node_modules/
+.next/
+out/
+.vercel/
+.turbo/
+app/.next/
+app/out/
+
+# Next.js / TypeScript build artifacts
+*.tsbuildinfo
+next-env.d.ts
+
+# ── Environment / secrets — never commit ───────────────────────────────────
+.env.local
+.env.*.local
+app/.env.local
+app/.env.*.local
+scripts/.env
+
+# ── OS noise ───────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db

@@ -1,0 +1,1264 @@
+{
+  "questions": [
+    {
+      "id": "csa-1",
+      "scenario": "customer-support-agent",
+      "question": "Your customer support agent uses the MCP tool `process_refund`. During a billing dispute, the agent attempts a $750 refund, but your business policy caps automated refunds at $500. Which implementation approach BEST enforces this constraint with the lowest failure rate?",
+      "options": [
+        "Add a system prompt instruction: 'Never process refunds exceeding $500 without human approval.'",
+        "Implement a tool call interception hook that blocks `process_refund` calls where the amount exceeds $500 and returns a policy-violation error to the agent.",
+        "Set the `process_refund` tool description to state 'Only call this tool for refund amounts under $500.'",
+        "Have the agent call `escalate_to_human` after calling `process_refund` whenever the refund amount is above $500."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Prompt instructions alone have a non-zero failure rate for critical business rules. A tool call interception hook programmatically intercepts the call before execution and enforces the $500 cap with zero failure rate, regardless of model behavior. Tool descriptions influence selection but do not prevent execution, and post-hoc escalation still allows the unauthorized refund to execute first.",
+      "domain": 1
+    },
+    {
+      "id": "csa-2",
+      "scenario": "customer-support-agent",
+      "question": "Your support system uses a coordinator agent that spawns a BillingSubagent and a ReturnsSubagent in parallel. The coordinator calls the Task tool twice in sequence - once per subagent - in two separate turns. An engineer notices the total resolution time is the same as running them serially. What is wrong with this implementation?",
+      "options": [
+        "The Task tool cannot be used twice in the same coordinator session without resetting session state between calls.",
+        "Spawning subagents in separate coordinator turns forces serial execution; both Task tool calls must be emitted in a single coordinator turn to achieve true parallel execution.",
+        "The coordinator must set tool_choice to 'any' on each turn before spawning a subagent to guarantee the SDK executes them concurrently.",
+        "Parallel subagent execution requires fork_session to be called first so each subagent gets an independent session context."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Parallel subagent spawning requires emitting multiple Task tool calls in ONE coordinator turn. The SDK detects multiple tool calls in a single assistant response and executes them concurrently. Spreading Task calls across separate turns forces the coordinator to wait for each subagent to complete before spawning the next one, resulting in serial execution. tool_choice and fork_session do not control this parallelism.",
+      "domain": 1
+    },
+    {
+      "id": "csa-3",
+      "scenario": "customer-support-agent",
+      "question": "Your support agent's agentic loop calls `lookup_order`, receives the result, and continues reasoning. What is the correct mechanism for determining when the loop should terminate?",
+      "options": [
+        "Check whether the latest assistant message contains the phrase 'Is there anything else I can help you with?' as a completion signal.",
+        "Set a maximum iteration cap of 10 tool calls; terminate after that limit is reached regardless of state.",
+        "Inspect the `stop_reason` field of the API response: loop continues on `tool_use` and terminates on `end_turn`.",
+        "Parse the assistant's response for natural language phrases like 'I have completed your request' to detect resolution."
+      ],
+      "correctAnswer": "C",
+      "explanation": "The canonical agentic loop lifecycle relies on `stop_reason`: `tool_use` means the model wants to execute a tool (loop continues); `end_turn` means the model has finished (loop terminates). Parsing natural language signals and checking assistant text content are explicit anti-patterns. Arbitrary iteration caps as the primary stopping mechanism are also an anti-pattern.",
+      "domain": 1
+    },
+    {
+      "id": "csa-4",
+      "scenario": "customer-support-agent",
+      "question": "The `process_refund` MCP tool currently returns this error message when the payment gateway is unavailable: `{\"error\": \"Operation failed\"}`. How does this error format harm your support agent's ability to recover?",
+      "options": [
+        "It causes the agent to call `escalate_to_human` unconditionally, bypassing all retry logic.",
+        "It prevents the agent from distinguishing a transient gateway timeout (retryable) from a permanent policy rejection (non-retryable), blocking intelligent recovery decisions.",
+        "It violates the MCP schema, causing the entire tool server connection to drop.",
+        "It forces the agent to re-call `get_customer` before retrying, unnecessarily consuming tokens."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Generic 'Operation failed' errors prevent intelligent recovery decisions. The agent cannot determine whether the failure is transient (timeout, unavailability \u2014 retryable) or a business/validation error (non-retryable). The MCP error response should include an `isRetryable` boolean and a categorized error type so the agent can make the correct recovery choice.",
+      "domain": 2
+    },
+    {
+      "id": "csa-5",
+      "scenario": "customer-support-agent",
+      "question": "Your support agent frequently misroutes calls: it invokes `lookup_order` when the customer is asking about a billing charge that has no associated order. After investigation, you find `lookup_order` is described as 'Retrieves transaction and billing details by ID.' What is the MOST likely root cause and fix?",
+      "options": [
+        "The model's context window is too small; increase `max_tokens` so it reads the full customer history before selecting tools.",
+        "The overlapping scope between `lookup_order` and `get_customer` descriptions is causing misrouting; rename or split tools and add explicit boundary explanations clarifying which ID types and use cases each tool handles.",
+        "Add a system prompt rule: 'Call lookup_order only when the customer provides an order number.'",
+        "Set `tool_choice` to `{\"type\": \"tool\", \"name\": \"get_customer\"}` so billing queries always start with customer lookup."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Tool descriptions are the PRIMARY mechanism LLMs use for tool selection. Overlapping descriptions (both tools seeming to cover 'billing details') cause misrouting. The fix is to rename or split tools and add explicit boundary explanations \u2014 including input formats, example queries, and edge cases \u2014 to eliminate overlap. System prompt workarounds and forced tool_choice bypass the root cause.",
+      "domain": 2
+    },
+    {
+      "id": "csa-6",
+      "scenario": "customer-support-agent",
+      "question": "You are configuring your support agent's MCP server so that all developers on the team automatically get the `get_customer`, `lookup_order`, `process_refund`, and `escalate_to_human` tools when they clone the repository. Where should the MCP server configuration be stored?",
+      "options": [
+        "~/.claude.json (user-level), so each developer can customize their own tool access.",
+        ".mcp.json at the project root, committed to version control so all team members share the configuration on clone.",
+        ".claude/CLAUDE.md, using @import syntax to reference the MCP server endpoints.",
+        "~/.claude/commands/, as a custom command that initializes the MCP connection on demand."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Project-level MCP configuration belongs in `.mcp.json` at the project root and should be version-controlled. This makes shared team tooling available to all developers automatically upon cloning. User-level configuration in `~/.claude.json` is for personal or experimental servers and is not shared via version control.",
+      "domain": 2
+    },
+    {
+      "id": "csa-7",
+      "scenario": "customer-support-agent",
+      "question": "Your support coordinator delegates billing disputes to a BillingSubagent and return requests to a ReturnsSubagent. A ticket arrives involving both a billing dispute and a return. The coordinator's stop_reason after spawning the BillingSubagent is 'tool_use'. What does this stop_reason indicate, and what must the coordinator do next?",
+      "options": [
+        "stop_reason 'tool_use' means the BillingSubagent has completed its work; the coordinator should terminate the session and return results to the customer.",
+        "stop_reason 'tool_use' means the model wants to execute a tool and the loop should continue; the coordinator must process the tool call result and then emit another turn.",
+        "stop_reason 'tool_use' is an error state indicating the Task tool was called with invalid parameters; the coordinator must resubmit the task with corrected arguments.",
+        "stop_reason 'tool_use' means the subagent requires additional context; the coordinator should call get_customer to fetch customer data before proceeding."
+      ],
+      "correctAnswer": "B",
+      "explanation": "The canonical agentic loop control relies on stop_reason: 'tool_use' means the model has called a tool and the loop must continue - the coordinator processes the tool result, appends it to the conversation, and emits another turn. The loop only terminates when stop_reason is 'end_turn', signaling the model has finished. Using text parsing or iteration caps as stopping mechanisms instead of stop_reason is an explicit anti-pattern.",
+      "domain": 1
+    },
+    {
+      "id": "csa-8",
+      "scenario": "customer-support-agent",
+      "question": "Your support agent's MCP `get_customer` tool returns 45 fields per call but only 5 are relevant to resolving billing disputes. The tool description currently reads: 'Returns customer account information.' Engineers notice the agent sometimes calls `lookup_order` when it should call `get_customer` to start a billing investigation. What is the primary fix?",
+      "options": [
+        "Reduce the number of fields `get_customer` returns to only the 5 relevant fields so the tool result is shorter.",
+        "Rewrite the `get_customer` tool description to specify its exact use cases, input parameters (customer ID), example queries for billing disputes, and explicit boundary conditions distinguishing it from `lookup_order`.",
+        "Add a system prompt instruction: 'Always call get_customer before lookup_order when investigating a billing dispute.'",
+        "Set tool_choice to {'type': 'tool', 'name': 'get_customer'} so the agent is forced to call it first on every turn."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Tool descriptions are the PRIMARY mechanism LLMs use for tool selection. A vague one-sentence description like 'Returns customer account information' creates ambiguity between get_customer and lookup_order. The fix is to rewrite the description with input formats (customer ID only), example billing dispute queries, and explicit boundary explanations clarifying when to use each tool. Reducing field count addresses context bloat but not misrouting, and prompt-based workarounds bypass the root cause.",
+      "domain": 2
+    },
+    {
+      "id": "csa-9",
+      "scenario": "customer-support-agent",
+      "question": "Your support system uses a coordinator agent that decomposes tickets into subtasks handled by specialized subagents (BillingSubagent, ReturnsSubagent, AccountSubagent). A new developer assumes that ReturnsSubagent automatically has access to the customer profile data that was fetched by the coordinator at the start of the session. Why is this assumption wrong, and what is the correct approach?",
+      "options": [
+        "The assumption is wrong because subagents use a different SDK version; the coordinator must convert data to JSON before passing it.",
+        "The assumption is wrong because subagents have isolated context \u2014 they do not automatically inherit the coordinator's conversation history. The coordinator must explicitly pass all required data in the subagent's task prompt.",
+        "The assumption is correct; the Task tool automatically copies the coordinator's tool results into the subagent's context window.",
+        "The assumption is wrong because subagents can only receive data through MCP resource endpoints, not through prompt text."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Subagents have ISOLATED context \u2014 they do not automatically inherit the coordinator's conversation history or tool results. The coordinator must explicitly include all necessary information (customer profile, order details, dispute history) in the task prompt passed to each subagent via the Task tool. This is a fundamental property of the hub-and-spoke multi-agent pattern.",
+      "domain": 1
+    },
+    {
+      "id": "csa-10",
+      "scenario": "customer-support-agent",
+      "question": "Your support agent has four MCP tools: `get_customer`, `lookup_order`, `process_refund`, and `escalate_to_human`. The MCP server currently returns the following when `process_refund` encounters a payment gateway rejection due to an expired card: `{\"isError\": true, \"message\": \"Refund failed\"}`. What critical information is missing from this error response that prevents the agent from recovering correctly?",
+      "options": [
+        "The response is missing the refund amount, which the agent needs to log the failed attempt.",
+        "The response is missing an isRetryable boolean and an errorCategory field that distinguish between a transient failure (worth retrying) and a permanent rejection (not retryable, should escalate).",
+        "The response is missing the customer ID, which the agent needs to call get_customer and attempt an alternative resolution.",
+        "The response format is invalid; MCP error responses must use HTTP status codes rather than an isError boolean."
+      ],
+      "correctAnswer": "B",
+      "explanation": "A generic 'Refund failed' error prevents the agent from making intelligent recovery decisions. The MCP structured error response should include an isRetryable boolean to distinguish transient failures (gateway timeout - worth retrying) from permanent rejections (expired card - not retryable, should escalate) and an errorCategory to classify the failure type. Without these fields, the agent cannot determine whether to retry, suggest an alternative, or call escalate_to_human.",
+      "domain": 2
+    },
+    {
+      "id": "csa-11",
+      "scenario": "customer-support-agent",
+      "question": "You want to spawn BillingSubagent and ReturnsSubagent simultaneously to investigate a ticket involving both a billing dispute and a return request, minimizing total resolution time. What is the correct way to achieve parallel subagent execution?",
+      "options": [
+        "Call the Task tool twice in sequential coordinator turns: first to spawn BillingSubagent, wait for its result, then spawn ReturnsSubagent.",
+        "Set `tool_choice: \"any\"` in the coordinator's API call so the model is forced to call at least one Task tool.",
+        "Emit both Task tool calls in a single coordinator turn so the SDK can execute them in parallel.",
+        "Configure two separate coordinator agents, each managing one subagent, and merge their outputs in a final aggregation step."
+      ],
+      "correctAnswer": "C",
+      "explanation": "Parallel subagent spawning requires emitting multiple Task tool calls in ONE coordinator turn. The SDK recognizes multiple tool calls in a single response and executes them concurrently, reducing wall-clock time. Spawning them in sequential turns forces serial execution. The `tool_choice: \"any\"` setting affects whether the model must call a tool, not parallelism.",
+      "domain": 1
+    },
+    {
+      "id": "csa-12",
+      "scenario": "customer-support-agent",
+      "question": "When building the escalation handoff from your support agent to a human agent, which information structure provides the MOST value to the receiving human agent?",
+      "options": [
+        "The full raw conversation transcript so the human agent can read every exchange.",
+        "A structured handoff summary containing customer ID, root cause classification, refund amount discussed, actions already attempted, and recommended next action.",
+        "A sentiment analysis score and frustration index calculated from the conversation.",
+        "The last three assistant messages summarizing what the agent told the customer."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Structured handoff summaries with specific fields \u2014 customer ID, root cause, refund amount, actions attempted, and recommended action \u2014 give human agents the precise operational context they need to continue the resolution without re-reading the entire conversation. Raw transcripts are verbose and slow. Sentiment scores and truncated message summaries omit the structured facts needed for immediate action.",
+      "domain": 5
+    },
+    {
+      "id": "csa-13",
+      "scenario": "customer-support-agent",
+      "question": "Your support agent is processing a refund. The MCP `process_refund` tool call returns successfully with `{\"isError\": false, \"refund_id\": \"REF-8821\"}`, but when you inspect the conversation, the agent then calls `process_refund` a second time for the same amount on the same order. What agentic loop anti-pattern does this most likely indicate?",
+      "options": [
+        "The agent's `tool_choice` is set to `\"any\"`, forcing it to call at least one tool every turn.",
+        "The agent is checking for assistant text content (e.g. a confirmation phrase) as a completion indicator rather than relying on the structured `isError: false` success signal from the tool result.",
+        "The `process_refund` tool description is missing its return value schema, causing the model to assume the tool failed.",
+        "The conversation history is missing the tool result because `PostToolUse` hooks stripped the response."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Checking assistant text content as a completion indicator is an explicit anti-pattern. If the agent looks for a confirmation phrase in assistant text rather than the structured `isError: false` tool result, it may not recognize the first call as successful and re-issue the tool call. The correct pattern is for the agent to reason over the structured tool result appended to conversation history, which clearly signals success.",
+      "domain": 1
+    },
+    {
+      "id": "csa-14",
+      "scenario": "customer-support-agent",
+      "question": "Your team wants to use a `PostToolUse` hook in the support agent pipeline. Which of the following is a correct use case for this hook type in the customer support context?\n  A) Block the agent from calling `process_refund` when the refund amount exceeds $500.\n  B) Intercept the raw `get_customer` tool result and strip the 35 irrelevant fields, returning only the 5 fields relevant to the current resolution context before the model processes the response.\n  C) Force the agent to call `escalate_to_human` as the next tool whenever the customer's account tier is 'Enterprise'.\n  D) Log the user's original message to an audit trail before it is sent to the Claude API.",
+      "options": [
+        "Block the agent from calling `process_refund` when the refund amount exceeds $500.",
+        "Intercept the raw `get_customer` tool result and strip the 35 irrelevant fields, returning only the 5 fields relevant to the current resolution context before the model processes the response.",
+        "Force the agent to call `escalate_to_human` as the next tool whenever the customer's account tier is 'Enterprise'.",
+        "Log the user's original message to an audit trail before it is sent to the Claude API."
+      ],
+      "correctAnswer": "B",
+      "explanation": "PostToolUse hooks intercept tool results AFTER execution but BEFORE the model processes them, making them ideal for transforming verbose tool responses \u2014 like stripping 35 irrelevant fields from `get_customer` output down to the 5 relevant ones. Blocking tool calls before execution is a pre-execution interception hook, not PostToolUse. Forcing the next tool call and logging user input are not PostToolUse responsibilities.",
+      "domain": 1
+    },
+    {
+      "id": "csa-15",
+      "scenario": "customer-support-agent",
+      "question": "Your support agent uses four MCP tools: `get_customer`, `lookup_order`, `process_refund`, and `escalate_to_human`. A new engineer proposes distributing all four tools in the coordinator and also giving them to each specialized subagent (BillingSubagent, ReturnsSubagent). What specific problem does this tool distribution cause?",
+      "options": [
+        "Giving subagents access to process_refund creates a security risk because subagents bypass the coordinator's approval workflow.",
+        "Subagents with overlapping tool sets cannot be spawned in parallel because the SDK detects tool conflicts and serializes execution.",
+        "Giving each agent all four tools exceeds the reliable selection threshold - agents with too many or out-of-scope tools experience degraded tool selection reliability and may call tools outside their role.",
+        "The MCP server cannot serve the same tool to multiple agents simultaneously; concurrent tool calls cause server-side connection errors."
+      ],
+      "correctAnswer": "C",
+      "explanation": "Scoped tool distribution is a core principle: each agent should receive only the 4-5 tools strictly needed for its role. When agents have too many tools or tools outside their scope, LLM tool selection reliability degrades and agents tend to misuse out-of-scope tools. BillingSubagent should receive only billing-relevant tools; ReturnsSubagent only returns-relevant tools. The coordinator should retain only coordination tools like the Task tool.",
+      "domain": 2
+    },
+    {
+      "id": "cgcc-1",
+      "scenario": "code-generation-claude-code",
+      "question": "Your team maintains a large monorepo with frontend (React/TypeScript), backend (Python/FastAPI), and infrastructure (Terraform) code. Developers complain that Claude Code applies Python docstring standards to TypeScript files and vice versa. Which CLAUDE.md configuration strategy best resolves this?",
+      "options": [
+        "Create a single root CLAUDE.md with all language standards concatenated together, and rely on Claude to infer which rules apply to which files.",
+        "Create path-specific rule files in .claude/rules/ with YAML frontmatter glob patterns (e.g., **/*.ts, **/*.py) so rules activate only when editing matching files.",
+        "Create separate CLAUDE.md files in each subdirectory (frontend/, backend/, infra/) and remove the root CLAUDE.md entirely.",
+        "Add inline comments at the top of each source file instructing Claude which standards to apply when editing that file."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Path-specific rule files in .claude/rules/ with YAML frontmatter glob patterns (e.g., **/*.ts, **/*.py) are the recommended approach for language- or area-specific conventions that span multiple directories. Unlike subdirectory CLAUDE.md files, glob-pattern rules activate regardless of directory structure and only load when editing matching file types, reducing irrelevant context and token usage.",
+      "domain": 3
+    },
+    {
+      "id": "cgcc-2",
+      "scenario": "code-generation-claude-code",
+      "question": "A developer wants to automate a nightly code quality audit using Claude Code, where findings are posted as structured inline PR comments. Which flag combination is essential to prevent the pipeline from hanging and to produce machine-parseable output?",
+      "options": [
+        "--interactive and --output-format text",
+        "--print and --output-format json with --json-schema",
+        "--headless and --output-format markdown",
+        "--batch and --output-format json"
+      ],
+      "correctAnswer": "B",
+      "explanation": "The -p / --print flag (also written as --print) enables non-interactive mode, which is critical in CI/CD pipelines to prevent Claude Code from waiting for user input and hanging the pipeline. Combined with --output-format json and --json-schema, it produces structured, machine-parseable output suitable for parsing and posting as inline PR comments.",
+      "domain": 3
+    },
+    {
+      "id": "cgcc-3",
+      "scenario": "code-generation-claude-code",
+      "question": "Your team created a slash command that performs a deep, verbose exploration of the codebase to map all API endpoint dependencies before refactoring. Developers report that running this command pollutes their main session context with thousands of tokens of intermediate discovery output, degrading subsequent interactions. What is the correct solution?",
+      "options": [
+        "Move the command from .claude/commands/ to ~/.claude/commands/ so it runs in a separate user scope.",
+        "Use the /compact command after running the slash command to compress the accumulated context.",
+        "Define the command as a Skill in .claude/skills/ with context: fork in the SKILL.md frontmatter, so it runs in an isolated sub-agent.",
+        "Add a --no-history flag to the slash command invocation to discard its output from the conversation."
+      ],
+      "correctAnswer": "C",
+      "explanation": "Skills defined in .claude/skills/ with context: fork in the SKILL.md frontmatter run the skill in an isolated sub-agent. This prevents the verbose discovery output from polluting the main session's context window. The skill returns only a summary to the main session. Moving to ~/.claude/commands/ only changes sharing scope; it does not isolate context.",
+      "domain": 3
+    },
+    {
+      "id": "cgcc-4",
+      "scenario": "code-generation-claude-code",
+      "question": "A senior engineer is implementing a refactor that touches 47 files across three packages, requires choosing between two valid architectural approaches, and has cascading dependency implications. A junior engineer is fixing a null pointer exception identified by a stack trace in a single utility function. Which plan mode guidance is correct for these two tasks?",
+      "options": [
+        "Use plan mode for both tasks, since plan mode is always safer than direct execution when modifying production code.",
+        "Use direct execution for both tasks; plan mode is only beneficial for greenfield projects, not existing codebases.",
+        "Use plan mode for the large refactor (complex, multi-file, multiple valid approaches) and direct execution for the null pointer fix (simple, well-scoped, single-file with clear stack trace).",
+        "Use plan mode for the null pointer fix to safely explore the codebase, and direct execution for the refactor to avoid over-planning."
+      ],
+      "correctAnswer": "C",
+      "explanation": "Plan mode is designed for complex tasks with large-scale changes, multiple valid approaches, and architectural decisions \u2014 exactly the 47-file refactor scenario. Direct execution is appropriate for simple, well-scoped single-file changes with a clear stack trace and a single validation check \u2014 the null pointer fix. Applying plan mode universally wastes time on trivial changes; skipping it on complex changes risks committing to a poor architecture.",
+      "domain": 3
+    },
+    {
+      "id": "cgcc-5",
+      "scenario": "code-generation-claude-code",
+      "question": "Your team wants all developers who clone the repository to have immediate access to a /generate-tests slash command. A second command, /personal-scaffold, should be available only to one specific developer and never committed to version control. Where should each command be stored?",
+      "options": [
+        "/generate-tests in ~/.claude/commands/; /personal-scaffold in .claude/commands/",
+        "/generate-tests in .claude/commands/; /personal-scaffold in ~/.claude/commands/",
+        "Both commands in .claude/commands/, with /personal-scaffold listed in .gitignore",
+        "Both commands in ~/.claude/commands/, and share /generate-tests via a separate internal npm package"
+      ],
+      "correctAnswer": "B",
+      "explanation": "Project-scoped commands stored in .claude/commands/ are version-controlled and available to all developers upon cloning the repository \u2014 the correct location for /generate-tests. User-scoped commands stored in ~/.claude/commands/ are personal only and never shared via version control \u2014 the correct location for /personal-scaffold. Using .gitignore for the second option is fragile and error-prone.",
+      "domain": 3
+    },
+    {
+      "id": "cgcc-6",
+      "scenario": "code-generation-claude-code",
+      "question": "A developer invokes a Skill without providing required parameters. According to Claude Code's Skill configuration, what SKILL.md frontmatter field causes Claude Code to prompt the developer for those parameters before executing the skill?",
+      "options": [
+        "required-args",
+        "argument-hint",
+        "param-prompt",
+        "input-schema"
+      ],
+      "correctAnswer": "B",
+      "explanation": "The argument-hint field in SKILL.md frontmatter is the mechanism that prompts the developer for required parameters when a skill is invoked without arguments. This field serves as a user-facing prompt to surface what input is needed before execution begins. required-args, param-prompt, and input-schema are not valid SKILL.md frontmatter fields.",
+      "domain": 3
+    },
+    {
+      "id": "cgcc-7",
+      "scenario": "code-generation-claude-code",
+      "question": "After several sprints using Claude Code for code generation, the team notices that during extended refactoring sessions, Claude begins referencing 'typical patterns in this codebase' rather than citing the specific functions and classes discovered earlier in the session. This is a symptom of which context management problem?",
+      "options": [
+        "Tool result accumulation, where verbose MCP tool outputs have saturated the context window with irrelevant fields.",
+        "Context degradation in extended sessions, where the model loses access to specific earlier discoveries and falls back to generalizations.",
+        "Progressive summarization risk, where numerical values have been condensed into vague summaries during auto-compaction.",
+        "The 'lost in the middle' effect, where only the beginning and end of the context are reliably processed."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Context degradation in extended sessions is characterized by the model referencing 'typical patterns' or generalizations instead of specific earlier discoveries \u2014 a sign that earlier findings are no longer reliably accessible in the working context. The recommended mitigations are using scratchpad files to persist key findings across context boundaries and using /compact to reduce context during exploration. While 'lost in the middle' is related, the described symptom of generalizing about patterns specifically matches context degradation.",
+      "domain": 5
+    },
+    {
+      "id": "cgcc-8",
+      "scenario": "code-generation-claude-code",
+      "question": "Your Claude Code workflow uses a Skill defined in .claude/skills/explore-architecture.md. A developer invokes the skill without providing the required module name argument. According to SKILL.md frontmatter, which field causes Claude Code to prompt the developer for the missing argument before executing the skill?",
+      "options": [
+        "required-args",
+        "argument-hint",
+        "param-prompt",
+        "input-schema"
+      ],
+      "correctAnswer": "B",
+      "explanation": "The argument-hint field in SKILL.md frontmatter is the mechanism that prompts the developer for required parameters when a skill is invoked without arguments. It serves as a user-facing prompt to surface what input is needed before execution begins. required-args, param-prompt, and input-schema are not valid SKILL.md frontmatter fields recognized by Claude Code.",
+      "domain": 3
+    },
+    {
+      "id": "cgcc-9",
+      "scenario": "code-generation-claude-code",
+      "question": "Your team uses Claude Code for code generation. A developer wants to add a slash command `/scaffold-component` that should be available to everyone who clones the repository, and a second command `/my-debug-shortcuts` that is personal and should never appear in version control. Which storage locations are correct?",
+      "options": [
+        "/scaffold-component in ~/.claude/commands/ so it is available system-wide; /my-debug-shortcuts in .claude/commands/ with a .gitignore entry.",
+        "/scaffold-component in .claude/commands/ committed to version control; /my-debug-shortcuts in ~/.claude/commands/ which is personal and never shared.",
+        "Both commands in .claude/commands/ with /my-debug-shortcuts listed in .gitignore to prevent accidental commit.",
+        "Both commands in ~/.claude/commands/ and share /scaffold-component by publishing it as a separate npm package that developers install."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Project-scoped commands live in .claude/commands/ and are version-controlled, making them available to all developers upon cloning the repository. User-scoped commands live in ~/.claude/commands/ and are personal - they are never shared via version control. Using .gitignore for the personal command (option C) is fragile and error-prone. The correct division is: shared team commands go in .claude/commands/, personal commands go in ~/.claude/commands/.",
+      "domain": 3
+    },
+    {
+      "id": "cgcc-10",
+      "scenario": "code-generation-claude-code",
+      "question": "Your team uses Claude Code for code generation across a large TypeScript monorepo. You want project-wide instructions (architecture standards, naming conventions) to load automatically for all developers, but TypeScript-specific linting rules should only activate when editing `.ts` or `.tsx` files. Which configuration approach correctly separates these concerns?",
+      "options": [
+        "Put all standards in a single root CLAUDE.md and add conditional comments (e.g., '# TypeScript only') to mark sections that apply per file type.",
+        "Create subdirectory CLAUDE.md files inside each TypeScript source directory containing the TypeScript-specific rules, and keep the root CLAUDE.md for general standards.",
+        "Put project-wide standards in the root CLAUDE.md or .claude/CLAUDE.md, and create a .claude/rules/ file with YAML frontmatter glob patterns (e.g., **/*.ts, **/*.tsx) for the TypeScript-specific rules.",
+        "Store TypeScript rules in ~/.claude/CLAUDE.md so they activate for all TypeScript projects across the developer's machine."
+      ],
+      "correctAnswer": "C",
+      "explanation": "The correct separation uses two mechanisms: project-wide standards go in the root CLAUDE.md (loaded for all sessions) and file-type-specific rules go in .claude/rules/ files with YAML frontmatter glob patterns (e.g., **/*.ts, **/*.tsx) that activate only when editing matching files. This reduces irrelevant context and token usage. Subdirectory CLAUDE.md files are location-bound and miss TypeScript files in other directories. User-level ~/.claude/CLAUDE.md applies across all projects, not just this one.",
+      "domain": 3
+    },
+    {
+      "id": "cgcc-11",
+      "scenario": "code-generation-claude-code",
+      "question": "During a long debugging session, a developer uses Claude Code to search a codebase and receives tool results containing 40+ fields per database record, even though only 5 fields are relevant to the bug. Over multiple tool calls, this inflates the context window significantly. What is the recommended mitigation?",
+      "options": [
+        "Increase the model's context window by switching to a larger Claude model variant that can hold more tokens.",
+        "Use the /compact command immediately after every tool call to prevent context growth.",
+        "Trim verbose tool outputs to only the relevant fields before they accumulate in the conversation history, preventing disproportionate token consumption.",
+        "Switch to the Message Batches API for all tool-heavy debugging sessions to avoid context window constraints."
+      ],
+      "correctAnswer": "C",
+      "explanation": "Tool results accumulate tokens disproportionately to their relevance. The recommended mitigation is to trim verbose tool outputs to only the relevant fields before they are appended to the conversation history. This prevents the context window from being saturated with irrelevant data. /compact is a useful periodic tool but is reactive rather than preventive. Switching to a larger model or the Batches API does not solve the root cause of unnecessary token accumulation.",
+      "domain": 5
+    },
+    {
+      "id": "cgcc-12",
+      "scenario": "code-generation-claude-code",
+      "question": "During a long Claude Code session refactoring a large TypeScript codebase, a developer notices the agent starts saying 'in a typical TypeScript project, this pattern would be...' instead of citing the specific files and function signatures it examined earlier in the session. What is the most effective mitigation strategy for this problem?",
+      "options": [
+        "Restart the session and re-issue all Grep and Read tool calls to rebuild the knowledge base from scratch.",
+        "Switch to a larger Claude model variant that can retain more tokens in its context window.",
+        "Use scratchpad files to persist key discovered facts (file paths, function signatures, dependency edges) across context boundaries so the agent can re-read them rather than relying on degraded in-context memory.",
+        "Enable the 'lost in the middle' fix by placing all file reads at the very beginning of the session before any other interaction."
+      ],
+      "correctAnswer": "C",
+      "explanation": "Context degradation in extended sessions causes models to reference 'typical patterns' instead of specific earlier discoveries as context grows long. The prescribed mitigation is to use scratchpad files to persist key findings (specific class names, file paths, call graph edges, function signatures) across context boundaries. The agent can re-read the scratchpad rather than relying on degraded in-context memory. /compact can also help reduce context size during long exploration sessions.",
+      "domain": 5
+    },
+    {
+      "id": "cgcc-13",
+      "scenario": "code-generation-claude-code",
+      "question": "During an extended Claude Code session refactoring a TypeScript codebase, the agent uses Grep and Read tools to discover 15 key utility functions and their callers. After 60 more turns of edits, you notice the agent no longer references the specific utility functions by name - instead it says 'the helper functions identified earlier'. What is the precise risk if progressive summarization compresses those earlier turns?",
+      "options": [
+        "Progressive summarization will delete the Grep and Read tool call results entirely, making them permanently inaccessible in the session.",
+        "Progressive summarization compresses earlier turns into vague summaries, likely converting specific function names and file paths into generalizations like 'several utility functions' - losing the exact identifiers needed for targeted edits.",
+        "Progressive summarization causes the agent to re-issue all Grep commands from the start of the session, doubling token consumption.",
+        "Progressive summarization only affects messages in the middle of the context window due to the 'lost in the middle' effect, so function names from the beginning of the session are preserved."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Progressive summarization is specifically risky for precise identifiers like function names, file paths, and class names because compression converts specific discovered facts ('utility functions: formatCurrency in src/utils/currency.ts, parseDate in src/utils/date.ts') into vague generalizations ('several currency and date utility functions'). The correct mitigation is to write key discoveries to scratchpad files immediately after finding them, ensuring exact identifiers persist outside summarized history and remain accessible throughout the refactoring session.",
+      "domain": 5
+    },
+    {
+      "id": "cgcc-14",
+      "scenario": "code-generation-claude-code",
+      "question": "Your team generates documentation for TypeScript modules using Claude Code. During a long generation session processing 30 modules, the agent begins referencing 'the standard TypeScript export pattern' instead of citing the specific module interfaces it read earlier. Which risk specific to numerical and structured data makes progressive summarization particularly dangerous in this documentation workflow?",
+      "options": [
+        "Progressive summarization increases token usage because summaries are appended alongside original content rather than replacing it.",
+        "Progressive summarization compresses earlier turns into vague summaries, causing specific values like function parameter types, interface field names, and version numbers to be lost or approximated.",
+        "Progressive summarization reorders context chronologically, causing modules processed later in the session to appear before earlier ones in the model's working memory.",
+        "Progressive summarization is only available in plan mode and cannot be used during direct execution workflows."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Progressive summarization is specifically risky for structured data because compression converts precise values (exact type signatures, interface field names, version numbers, parameter counts) into vague generalizations ('several exported functions with standard TypeScript patterns'). Once lost to summarization, these specifics cannot be recovered. The correct mitigation is to persist key discovered facts in scratchpad files outside summarized history, ensuring exact values remain available throughout the session.",
+      "domain": 5
+    },
+    {
+      "id": "cgcc-15",
+      "scenario": "code-generation-claude-code",
+      "question": "A team is building a Claude Code workflow that reviews documentation files for completeness. They want to verify which memory files and CLAUDE.md configurations are currently loaded in an active session without inspecting the filesystem directly. Which command achieves this?",
+      "options": [
+        "/config --list",
+        "/memory",
+        "/context show",
+        "/status --memory"
+      ],
+      "correctAnswer": "B",
+      "explanation": "The /memory command is the built-in Claude Code command for verifying which memory files, including CLAUDE.md files at all hierarchy levels (user, project, directory), are currently loaded in the active session. This allows developers to confirm that the correct configuration files are active without manually inspecting the filesystem or guessing which CLAUDE.md files are being applied.",
+      "domain": 3
+    },
+    {
+      "id": "mar-1",
+      "scenario": "multi-agent-research",
+      "question": "The coordinator agent in the research system needs to spawn all four specialized subagents (web search, document analysis, synthesis, report generation) at the start of a research task. What is the correct approach to maximize parallelism?",
+      "options": [
+        "Issue four separate coordinator turns, each emitting one Task tool call, so each subagent gets a dedicated conversation turn.",
+        "Emit all four Task tool calls in a single coordinator turn so the SDK can execute them concurrently.",
+        "Set tool_choice to 'any' on the coordinator so it is forced to call at least one Task tool per turn.",
+        "Use a PostToolUse hook to automatically re-invoke the coordinator after each subagent completes, chaining the spawns."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Parallel subagent spawning requires emitting multiple Task tool calls in ONE coordinator turn. Spreading them across separate turns forces serial execution, defeating the purpose of parallelism. tool_choice 'any' and PostToolUse hooks do not address parallelism of initial spawning.",
+      "domain": 1
+    },
+    {
+      "id": "mar-2",
+      "scenario": "multi-agent-research",
+      "question": "The web-search subagent successfully queries a news index and finds zero articles matching the research topic. It returns an empty results array to the coordinator. Later, the coordinator logs indicate it retried the same search three more times. What is the most likely root cause of this retry loop?",
+      "options": [
+        "The MCP server's isRetryable boolean was set to true on the empty-results response, causing the coordinator to treat it as a transient failure.",
+        "The subagent did not set the isError flag, so the coordinator could not distinguish between an access failure and a valid empty result, and assumed a transient error.",
+        "The coordinator's tool_choice was set to 'any', forcing at least one tool call per turn regardless of prior results.",
+        "The synthesis subagent sent a generic 'search unavailable' status that masked the actual empty-results response."
+      ],
+      "correctAnswer": "B",
+      "explanation": "When a tool returns an empty result without using isError:false (success) semantics, coordinators cannot distinguish 'no matching articles exist' (valid empty result) from an access failure that warrants a retry. The isError flag on the MCP response is the correct mechanism to communicate failure vs. a successful query that returned no matches.",
+      "domain": 2
+    },
+    {
+      "id": "mar-3",
+      "scenario": "multi-agent-research",
+      "question": "The document-analysis subagent is given a 40-field JSON tool result from a document ingestion MCP server, but only 5 fields are relevant to its analysis task. Over a long research session, the coordinator notices the subagent's reasoning quality degrades. What is the BEST mitigation?",
+      "options": [
+        "Increase the subagent's context window by switching to a larger model variant.",
+        "Trim the tool output to only the 5 relevant fields using a PostToolUse hook before the subagent processes the result.",
+        "Instruct the subagent in its system prompt to 'ignore irrelevant fields' when reasoning.",
+        "Use the /compact command in the subagent's session after every tool call to reduce context size."
+      ],
+      "correctAnswer": "B",
+      "explanation": "PostToolUse hooks intercept tool results and transform them before the model processes them. Trimming verbose tool outputs to only relevant fields at the hook layer prevents irrelevant tokens from accumulating in context, which is the documented root cause of reasoning quality degradation. Prompt instructions ('ignore irrelevant fields') have a non-zero failure rate for structural context problems.",
+      "domain": 1
+    },
+    {
+      "id": "mar-4",
+      "scenario": "multi-agent-research",
+      "question": "The research system coordinator receives results from the web-search subagent with stop_reason 'end_turn' and from the document-analysis subagent with stop_reason 'tool_use'. The coordinator attempts to merge both results and generate the final report. What is wrong with this behavior?",
+      "options": [
+        "Nothing is wrong - stop_reason 'end_turn' from one subagent and 'tool_use' from another is the expected pattern when subagents finish at different times.",
+        "The coordinator should not merge results when subagents return different stop_reasons; it must wait until both return 'end_turn' before proceeding.",
+        "The document-analysis subagent has not finished - stop_reason 'tool_use' means it still needs to execute a pending tool call. The coordinator must continue that subagent's loop until it returns 'end_turn' before treating it as complete.",
+        "The coordinator must restart the document-analysis subagent because 'tool_use' as a final stop_reason indicates a fatal error in the subagent's agentic loop."
+      ],
+      "correctAnswer": "C",
+      "explanation": "stop_reason 'tool_use' means the model wants to execute a tool and the loop must continue - it is NOT a terminal state. Only stop_reason 'end_turn' signals that the subagent has finished producing its result. The coordinator must continue the document-analysis subagent's loop by processing its pending tool call, appending the result, and continuing until it reaches 'end_turn'. Treating 'tool_use' as complete would cause the coordinator to merge an incomplete result.",
+      "domain": 1
+    },
+    {
+      "id": "mar-5",
+      "scenario": "multi-agent-research",
+      "question": "The coordinator's AgentDefinition currently lists 18 tools, including tools meant for each of the four specialized subagents. After deployment, the coordinator frequently calls document-analysis tools instead of delegating to the document-analysis subagent. What is the MOST appropriate fix?",
+      "options": [
+        "Add a system prompt instruction telling the coordinator to 'prefer delegation over direct tool use'.",
+        "Restrict the coordinator's allowed tools to only the Task tool and any tools strictly required for coordination, removing subagent-specific tools from the coordinator's definition.",
+        "Set tool_choice to {'type': 'tool', 'name': 'Task'} on every coordinator turn to force delegation.",
+        "Rename the document-analysis tools so they no longer match keywords in the coordinator's system prompt."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Giving an agent out-of-scope tools causes misuse \u2014 agents with 18 tools instead of 4-5 experience degraded tool selection reliability. The correct fix is to restrict the coordinator's allowedTools to only the Task tool (and coordination-specific tools), removing subagent tools entirely. Forcing tool_choice to Task on every turn would prevent the coordinator from doing any non-delegation work legitimately.",
+      "domain": 2
+    },
+    {
+      "id": "mar-6",
+      "scenario": "multi-agent-research",
+      "question": "The team wants the web-search MCP server's tool descriptions to reliably distinguish between a 'search_recent_news' tool and a 'search_academic_papers' tool. Currently both descriptions are one sentence long and the model frequently routes queries to the wrong tool. What is the most impactful improvement?",
+      "options": [
+        "Rename the tools to have longer, more descriptive names so the model can infer their purpose from the name alone.",
+        "Expand each tool description to include input formats, example queries, edge cases, and explicit boundary explanations that distinguish one tool's scope from the other's.",
+        "Add both tools to the coordinator's system prompt with a mapping of query types to tool names.",
+        "Set tool_choice to 'any' so the model is forced to call at least one tool, increasing the chance it picks the right one."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Tool descriptions are the PRIMARY mechanism LLMs use for tool selection. Minimal descriptions cause unreliable selection among similar tools. The fix is to expand descriptions with input formats, example queries, edge cases, and boundary explanations that explicitly distinguish tool scopes. Overlapping or vague descriptions cause misrouting regardless of tool names or system prompt hints.",
+      "domain": 2
+    },
+    {
+      "id": "mar-7",
+      "scenario": "multi-agent-research",
+      "question": "The research system stores shared team tooling for the web-search and document-analysis MCP servers. A new developer clones the repository and needs these servers available immediately without any manual configuration. Where should the MCP server configurations be defined?",
+      "options": [
+        "~/.claude.json on each developer's machine, so personal credentials are not committed to version control.",
+        ".mcp.json at the project root, committed to version control as shared team tooling.",
+        ".claude/CLAUDE.md with @import references pointing to each server's configuration file.",
+        "A .env file at the project root containing MCP_SERVER_URL entries for each server."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Project-level .mcp.json is the correct location for shared team tooling \u2014 it is version-controlled and available to all developers on clone. User-level ~/.claude.json is for personal or experimental servers only. CLAUDE.md is for instructions/memory, not server configuration, and .env files are not a Claude MCP configuration mechanism.",
+      "domain": 2
+    },
+    {
+      "id": "mar-8",
+      "scenario": "multi-agent-research",
+      "question": "The research system's .mcp.json needs to authenticate with a proprietary document repository MCP server using an API key. The team does not want to commit the key to version control. What is the correct approach?",
+      "options": [
+        "Store the API key in .claude/CLAUDE.md under a 'secrets' section, which Claude Code reads at startup but does not index.",
+        "Use environment variable expansion syntax (e.g., ${DOC_REPO_API_KEY}) in .mcp.json and set the variable in the team's CI/CD environment and each developer's shell.",
+        "Create a user-level ~/.claude.json entry per developer that overrides the project-level .mcp.json server definition with the real key.",
+        "Pass the API key as a tool input argument on every call to the document repository MCP server."
+      ],
+      "correctAnswer": "B",
+      "explanation": "The .mcp.json format supports environment variable expansion (e.g., ${GITHUB_TOKEN}) specifically to allow secrets to be referenced without being committed. The actual values are injected at runtime from each environment. Storing secrets in CLAUDE.md, per-developer overrides, or as runtime tool arguments are all insecure or unscalable anti-patterns.",
+      "domain": 2
+    },
+    {
+      "id": "mar-9",
+      "scenario": "multi-agent-research",
+      "question": "The coordinator has just received results from the web-search subagent but the document-analysis subagent returned a timeout error. The document-analysis subagent's MCP server error includes isRetryable: true. What is the correct handling pattern?",
+      "options": [
+        "The coordinator should terminate the entire research workflow and return an error to the user, since a subagent failure makes the report incomplete.",
+        "The document-analysis subagent should implement local retry logic for the transient timeout before propagating the failure to the coordinator.",
+        "The coordinator should set the document-analysis subagent's tool_choice to {'type': 'tool', 'name': 'retry'} to trigger automatic retry.",
+        "The PostToolUse hook should catch the isRetryable flag and silently return an empty result to the coordinator so the workflow continues."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Subagents should implement local error recovery for transient failures (timeouts, temporary unavailability) \u2014 indicated here by isRetryable: true \u2014 and only propagate unresolvable errors to the coordinator. Terminating the entire workflow on a single retryable failure is an anti-pattern. Silently returning empty results hides valuable error context from the coordinator.",
+      "domain": 2
+    },
+    {
+      "id": "mar-10",
+      "scenario": "multi-agent-research",
+      "question": "The multi-agent research system uses a hub-and-spoke pattern with a coordinator and four specialized subagents. The coordinator spawns the web-search subagent and the document-analysis subagent simultaneously. After both complete, it must spawn the synthesis subagent with the combined findings, then finally spawn the report-generation subagent. Which execution pattern correctly implements this workflow?",
+      "options": [
+        "Emit all four Task tool calls in a single coordinator turn so all subagents run in parallel and their results are merged at the end.",
+        "Emit both the web-search and document-analysis Task calls in one coordinator turn (parallel), wait for both to reach end_turn, then emit the synthesis Task call, wait for it, then emit the report-generation Task call.",
+        "Emit one Task call per coordinator turn in sequence: web-search, then document-analysis, then synthesis, then report-generation, waiting for each end_turn before the next turn.",
+        "Use fork_session to branch a copy of the coordinator state for each subagent pair so each branch can execute its subagents independently."
+      ],
+      "correctAnswer": "B",
+      "explanation": "This workflow has two phases of dependency: web-search and document-analysis can run in parallel (emit both in one turn), but synthesis depends on their output (must wait for both end_turns before spawning), and report-generation depends on synthesis (must wait for its end_turn before spawning). The correct pattern emits parallel Task calls where there is no dependency and sequential calls where there is. Emitting all four at once ignores the dependency chain between phases.",
+      "domain": 1
+    },
+    {
+      "id": "mar-11",
+      "scenario": "multi-agent-research",
+      "question": "The research coordinator uses a PostToolUse hook to process results from the document-analysis subagent. The document ingestion tool returns 40 fields per call, but only 6 are relevant to the research task. An engineer implements the hook to strip the 34 irrelevant fields before the coordinator processes the result. Is this a valid use of a PostToolUse hook, and what is its effect?",
+      "options": [
+        "No - PostToolUse hooks run after the entire agentic loop completes and cannot modify individual tool results mid-session.",
+        "Yes - PostToolUse hooks intercept tool results after execution but before the model processes them, making them the correct mechanism to trim verbose tool outputs and prevent unnecessary token accumulation in the coordinator's context.",
+        "No - PostToolUse hooks can only log or audit tool results; any modification to the result content requires a PreToolUse hook instead.",
+        "Yes - but only if the hook returns the modified result synchronously within 500ms; asynchronous hooks cause the SDK to use the original unmodified result."
+      ],
+      "correctAnswer": "B",
+      "explanation": "PostToolUse hooks intercept tool results AFTER execution but BEFORE the model processes them. This makes them the correct mechanism for transforming verbose tool outputs - stripping irrelevant fields before they accumulate in the coordinator's context prevents token bloat and reasoning quality degradation. This is a core use case: transforming tool results to only the fields relevant to the current task before the model reasons over them.",
+      "domain": 1
+    },
+    {
+      "id": "mar-12",
+      "scenario": "multi-agent-research",
+      "question": "The research system coordinator must delegate a task to the document-analysis subagent. The coordinator has already fetched the research brief, source URLs, and quality criteria earlier in its session. Which approach correctly passes this context to the subagent?",
+      "options": [
+        "Set the subagent's inheritContext flag to true in its AgentDefinition so it receives a copy of the coordinator's full conversation history.",
+        "Store the context in a shared MCP resource so the subagent can autonomously query it at startup without the coordinator needing to pass anything.",
+        "Embed the research brief, source URLs, and quality criteria explicitly in the prompt parameter of the Task tool call that spawns the subagent.",
+        "Pass the coordinator's session ID to the subagent via its task parameters so it can call --resume to load the coordinator's conversation history."
+      ],
+      "correctAnswer": "C",
+      "explanation": "Subagents have ISOLATED context - they do not automatically inherit the coordinator's conversation history or tool results. All necessary context must be explicitly passed in the Task tool call's prompt parameter when spawning the subagent. There is no inheritContext flag, and --resume operates on named sessions managed by the user, not coordinator-to-subagent context passing. Shared MCP resources are a valid alternative for large documents but still require the coordinator to coordinate what to fetch.",
+      "domain": 1
+    },
+    {
+      "id": "mar-13",
+      "scenario": "multi-agent-research",
+      "question": "The team wants to add temporal context to research reports because the system sometimes treats statistics from different years as contradictions. Which subagent design change most directly addresses this?",
+      "options": [
+        "Instruct the synthesis subagent to sort all findings chronologically before combining them.",
+        "Require the web-search and document-analysis subagents to include publication or data-collection dates in their structured claim-source mappings, so the synthesis agent can contextualize temporal differences.",
+        "Add a date-validation PostToolUse hook that strips any finding older than 24 months before it reaches the synthesis subagent.",
+        "Enable extended thinking on the synthesis subagent so it can reason about whether apparent contradictions are actually temporal in nature."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Temporal data requires publication/collection dates to prevent temporal differences from appearing as contradictions. The fix is upstream: web-search and document-analysis subagents must include dates in their structured outputs so the synthesis agent receives the information needed to contextualize apparent conflicts. Stripping older findings is a destructive approach that reduces report completeness.",
+      "domain": 5
+    },
+    {
+      "id": "mar-14",
+      "scenario": "multi-agent-research",
+      "question": "The coordinator needs to pass the full research brief, quality criteria, and relevant background context to the document-analysis subagent when spawning it. The subagent has no access to the coordinator's conversation history. How must this be accomplished?",
+      "options": [
+        "Set the subagent's inheritContext flag to true in its AgentDefinition so it automatically receives the coordinator's prior messages.",
+        "Embed the research brief, quality criteria, and background context explicitly in the Task tool call's prompt parameter when spawning the subagent.",
+        "Store the context in a shared MCP resource that the subagent can query autonomously at startup.",
+        "Pass a session ID to the subagent via its AgentDefinition so it can call --resume to load the coordinator's session history."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Subagents have ISOLATED context \u2014 they do not automatically inherit the coordinator's conversation history. All necessary context (research brief, quality criteria, background) must be passed explicitly in the Task tool call's prompt parameter. There is no inheritContext flag, and --resume operates on named sessions, not coordinator-to-subagent context passing.",
+      "domain": 1
+    },
+    {
+      "id": "mar-15",
+      "scenario": "multi-agent-research",
+      "question": "The research coordinator spawns subagents to analyze three independent topic clusters in parallel. After all three complete with stop_reason 'end_turn', the coordinator synthesizes their outputs. An engineer adds a loop that keeps spawning new subagent batches for additional topic clusters until a target depth is reached. What stop_reason-based check must the coordinator's loop perform to correctly determine when to terminate?",
+      "options": [
+        "Check whether the latest assistant message contains the phrase 'research complete' as a signal to stop spawning new subagents.",
+        "Count the total number of Task tool calls emitted; terminate when it exceeds a maximum iteration cap regardless of subagent completion state.",
+        "After each batch of subagents completes, inspect each subagent's final stop_reason: continue spawning new batches while any subagent returns 'tool_use'; stop when all return 'end_turn' AND the target depth condition is met.",
+        "Set a timer-based termination: if no subagent returns 'end_turn' within 60 seconds, terminate the loop and return partial results."
+      ],
+      "correctAnswer": "C",
+      "explanation": "The agentic loop must rely on stop_reason for lifecycle control: 'tool_use' means a subagent still needs to execute a tool (loop continues for that subagent), 'end_turn' means a subagent has finished. The coordinator should only consider a batch complete when all subagents in that batch have reached 'end_turn'. New batches should spawn based on the application-level target depth condition, not text parsing or arbitrary iteration caps. Using natural language phrases or timers as stopping mechanisms are explicit anti-patterns.",
+      "domain": 1
+    },
+    {
+      "id": "dp-1",
+      "scenario": "developer-productivity",
+      "question": "A developer productivity agent helps engineers explore unfamiliar codebases. It uses a Grep tool to find function names across files and a Search tool to look up internal documentation by keyword. Engineers report the agent frequently calls the wrong tool when asked to 'find where the `processPayment` function is defined.' What is the most likely root cause?",
+      "options": [
+        "The agent has too many tools configured, exceeding the reliable selection threshold.",
+        "Both tools have overlapping or insufficiently distinct descriptions, causing the model to misroute the request.",
+        "The Grep tool is not listed first in the tool configuration, so the model deprioritizes it.",
+        "The system prompt does not explicitly name `processPayment` as a function to search for."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Tool descriptions are the PRIMARY mechanism LLMs use for tool selection. When two tools have overlapping or minimal descriptions \u2014 such as both mentioning 'search' or 'find' \u2014 the model cannot reliably distinguish between them and misroutes requests. The fix is to rewrite descriptions with distinct input formats, example queries, and explicit boundary explanations (e.g., 'Use Grep to search file contents by pattern; use Search to query the internal docs portal by topic keyword').",
+      "domain": 2
+    },
+    {
+      "id": "dp-2",
+      "scenario": "developer-productivity",
+      "question": "A developer productivity agent uses a hub-and-spoke architecture with a coordinator that spawns specialized subagents. The CodeAnalysisSubagent is spawned to inspect an authentication module. After it completes with stop_reason 'end_turn', the coordinator receives a result that says 'analysis complete' in plain text. The coordinator then calls get_customer... wait, it has no such tool. It emits another Task call to spawn a second CodeAnalysisSubagent for the same module. What agentic loop anti-pattern does this indicate?",
+      "options": [
+        "The coordinator is incorrectly using tool_choice: 'any', forcing it to call at least one tool even after receiving a complete result.",
+        "The coordinator is checking assistant text content ('analysis complete') as a completion signal rather than relying on the structured stop_reason: 'end_turn' from the subagent's response, causing it to miss the completion signal.",
+        "The Task tool is misconfigured - it requires an explicit 'done' flag in the subagent's response to signal completion, which the CodeAnalysisSubagent is not returning.",
+        "Parallel subagent execution requires fork_session, and without it the coordinator cannot track which subagents have finished."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Checking assistant text content for completion signals is an explicit anti-pattern. The correct mechanism is stop_reason: stop_reason 'end_turn' signals the subagent has finished, and this is the only reliable completion indicator in the agentic loop. If the coordinator is looking for natural language phrases like 'analysis complete' instead of stop_reason, it may fail to recognize completion and redundantly re-spawn subagents. The agentic loop must use stop_reason as its lifecycle control mechanism.",
+      "domain": 1
+    },
+    {
+      "id": "dp-3",
+      "scenario": "developer-productivity",
+      "question": "An agent helping engineers understand a legacy codebase uses the Edit tool to insert documentation comments. After a refactor, the Edit tool begins failing consistently on certain files. Investigation reveals the anchor text the Edit tool relies on now appears multiple times in those files. What is the correct fallback strategy?",
+      "options": [
+        "Switch to the Grep tool to locate the correct line number, then pass that line to Edit.",
+        "Fall back to Read followed by Write to perform the full file operation.",
+        "Use Glob to find the correct file path and retry the Edit operation with updated parameters.",
+        "Issue a Bash command with `sed` to replace the text, bypassing the SDK tool layer."
+      ],
+      "correctAnswer": "B",
+      "explanation": "The domain knowledge explicitly states: 'When Edit fails due to non-unique anchor text \u2192 use Read + Write as fallback.' The Edit tool requires a unique text match to locate the insertion point. When anchor text is non-unique, the correct fallback is to Read the full file, construct the modified content, and Write it back entirely. This is the prescribed recovery path in the Claude SDK.",
+      "domain": 2
+    },
+    {
+      "id": "dp-4",
+      "scenario": "developer-productivity",
+      "question": "A developer productivity agent is configured with 18 tools covering file I/O, search, database queries, ticket management, deployment scripts, and code formatting. Engineers report the agent frequently invokes deployment scripts when it should only be formatting code. What architectural change best addresses this?",
+      "options": [
+        "Add explicit negative instructions in the system prompt telling the agent never to call deployment tools during formatting tasks.",
+        "Set tool_choice to 'any' so the model is forced to select from all available tools more deliberately.",
+        "Distribute tools across specialized subagents, giving each agent only the tools needed for its specific role.",
+        "Move all deployment tools to a separate MCP server so they are loaded in a different namespace."
+      ],
+      "correctAnswer": "C",
+      "explanation": "Having too many tools (e.g., 18 instead of 4-5) degrades tool selection reliability, and agents with out-of-scope tools tend to misuse them. The correct fix is to distribute tools across specialized subagents \u2014 each receiving only the tools relevant to its role (e.g., a formatting subagent gets only file and formatting tools). Prompt-based negative instructions have a non-zero failure rate and are insufficient for enforcing tool scope in production.",
+      "domain": 1
+    },
+    {
+      "id": "dp-5",
+      "scenario": "developer-productivity",
+      "question": "A developer productivity coordinator spawns a SecurityAuditSubagent and a PerformanceAuditSubagent simultaneously to analyze a codebase. Each subagent uses Grep, Read, and Bash tools. A senior engineer reviews the architecture and notices that the SecurityAuditSubagent also has access to Write and Edit tools that allow it to modify files. What risk does this tool distribution create?",
+      "options": [
+        "The Write and Edit tools will conflict with the PerformanceAuditSubagent's file reads, causing race conditions in the shared filesystem.",
+        "The MCP server cannot serve Write and Edit tools to a subagent - these built-in tools are restricted to the coordinator agent only.",
+        "Giving the SecurityAuditSubagent out-of-scope tools (Write, Edit) degrades its tool selection reliability and may cause it to make file modifications when it should only be auditing.",
+        "The SecurityAuditSubagent will consume the coordinator's Write and Edit tool quota, preventing the coordinator from making any modifications after the audit completes."
+      ],
+      "correctAnswer": "C",
+      "explanation": "Scoped tool distribution is a core principle: each agent should receive only the tools needed for its specific role. Giving a read-only audit subagent write-capable tools (Write, Edit) violates this principle - it degrades tool selection reliability and creates the risk of unintended file modifications during what should be a read-only security audit. Subagents should be given only the 4-5 tools strictly needed for their task, reducing both misuse risk and selection errors.",
+      "domain": 1
+    },
+    {
+      "id": "dp-6",
+      "scenario": "developer-productivity",
+      "question": "A developer productivity agent uses a hub-and-spoke architecture: a coordinator spawns subagents to analyze different subsystems (auth, payments, data layer) in parallel. Engineers notice that the payment subagent repeats discovery work the coordinator already performed. What is the most likely cause?",
+      "options": [
+        "The Task tool was not included in the coordinator's allowedTools, so subagents are spawned with default context.",
+        "Subagents have isolated context and do not automatically inherit the coordinator's conversation history; the coordinator must pass relevant context explicitly in the prompt.",
+        "Parallel subagent spawning requires separate coordinator turns for each Task call, causing context drift between invocations.",
+        "The coordinator's system prompt is too long, causing the subagent prompts to be truncated before context is included."
+      ],
+      "correctAnswer": "B",
+      "explanation": "In multi-agent hub-and-spoke architectures, subagents have ISOLATED context \u2014 they do not automatically inherit the coordinator's conversation history. Any relevant findings, discovered file paths, or prior analysis must be explicitly passed in the subagent's prompt by the coordinator. Forgetting this causes subagents to redo work the coordinator has already done.",
+      "domain": 1
+    },
+    {
+      "id": "dp-7",
+      "scenario": "developer-productivity",
+      "question": "An MCP server integrated into the developer productivity agent exposes a tool called `query_legacy_schema`. When the target database is unreachable due to a network timeout, the server returns a generic error object with message: 'Operation failed.' Engineers report the agent retries endlessly in some cases and gives up prematurely in others. What MCP error handling improvement most directly resolves this inconsistency?",
+      "options": [
+        "Set the isError flag to false on timeout errors so the agent treats them as empty results and stops retrying.",
+        "Include an isRetryable boolean in the error response to distinguish transient failures (timeouts) from non-retryable ones (invalid schema name).",
+        "Return a structured partial result instead of an error object so the agent can reason about what data was retrieved before the timeout.",
+        "Increase the MCP server timeout threshold so transient network issues resolve before an error is returned."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Generic 'Operation failed' errors prevent the agent from making intelligent recovery decisions. The domain knowledge prescribes including an `isRetryable` boolean to distinguish transient failures (network timeouts, temporary unavailability) \u2014 which warrant retries \u2014 from non-retryable failures (invalid input, permission errors, policy violations) \u2014 which should not be retried. This directly resolves the inconsistency between over-retrying and premature abandonment.",
+      "domain": 2
+    },
+    {
+      "id": "dp-8",
+      "scenario": "developer-productivity",
+      "question": "A developer productivity agent uses a coordinator with a BoilerplateSubagent and an ExplorationSubagent. After spawning both simultaneously in one coordinator turn, the coordinator's next turn receives two tool results - one per subagent. The BoilerplateSubagent's result shows stop_reason 'end_turn' but the ExplorationSubagent's result shows stop_reason 'tool_use'. What must the coordinator do?",
+      "options": [
+        "Process both tool results and proceed to the next task since at least one subagent has completed with 'end_turn'.",
+        "Discard the ExplorationSubagent's partial result and re-spawn it from scratch, since 'tool_use' indicates a failed execution.",
+        "Continue the ExplorationSubagent's loop by processing its pending tool call and emitting another turn for it, while the BoilerplateSubagent's result is already final.",
+        "Set tool_choice to 'end_turn' on the next coordinator turn to force the ExplorationSubagent to terminate its current tool call and return results."
+      ],
+      "correctAnswer": "C",
+      "explanation": "stop_reason 'tool_use' means the ExplorationSubagent has called a tool and its loop must continue - the coordinator must process that tool call result, append it, and emit another turn for the ExplorationSubagent until it reaches stop_reason 'end_turn'. The BoilerplateSubagent with 'end_turn' is already complete. Mixing 'tool_use' and 'end_turn' across parallel subagents is normal - each subagent has its own loop that must be managed independently based on its own stop_reason.",
+      "domain": 1
+    },
+    {
+      "id": "dp-9",
+      "scenario": "developer-productivity",
+      "question": "A coordinator agent needs to analyze three independent subsystems \u2014 authentication, payments, and notifications \u2014 in parallel to produce a unified architecture report. What is the correct way to spawn all three subagents simultaneously?",
+      "options": [
+        "Issue three separate coordinator turns in sequence, each containing one Task tool call, and aggregate results after all three complete.",
+        "Emit all three Task tool calls within a single coordinator turn so the SDK can execute them in parallel.",
+        "Set tool_choice to {'type': 'tool', 'name': 'Task'} on each turn to ensure the coordinator calls Task exactly once per subagent.",
+        "Use fork_session three times to create independent branches, then merge results back into the main session."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Parallel subagent spawning requires emitting multiple Task tool calls in ONE coordinator turn. Issuing them across separate turns makes them sequential, not parallel, defeating the performance benefit. The SDK detects multiple Tool calls in a single assistant turn and executes them concurrently. Also, the Task tool must be in the coordinator's allowedTools for this to work.",
+      "domain": 1
+    },
+    {
+      "id": "dp-10",
+      "scenario": "developer-productivity",
+      "question": "An engineer asks the developer productivity agent to refactor a module that spans 15 files with complex interdependencies. The agent is unsure which files are entry points and what the call graph looks like. Which plan mode usage best fits this situation?",
+      "options": [
+        "Use direct execution mode since the task involves a clear goal (refactoring a module) and a specific set of files.",
+        "Use plan mode to safely explore the codebase and reason about architectural decisions before committing to any changes.",
+        "Skip plan mode and rely on the agent's iterative refinement capability \u2014 let it make changes and correct errors as they surface.",
+        "Use plan mode only for the cross-file integration analysis, then switch to plan mode again for individual file edits."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Plan mode is appropriate for complex tasks with large-scale changes, multiple valid approaches, and architectural decisions \u2014 exactly the profile of a 15-file refactor with unknown interdependencies. Plan mode enables safe codebase exploration before committing to changes. Direct execution is reserved for simple, well-scoped single-file changes where the approach is unambiguous.",
+      "domain": 3
+    },
+    {
+      "id": "dp-11",
+      "scenario": "developer-productivity",
+      "question": "A developer productivity agent uses a coordinator that spawns an AuthSubagent and a PaymentsSubagent to investigate separate subsystems in parallel. After both complete, the coordinator is asked to spawn a DataLayerSubagent. An engineer suggests using --resume with the AuthSubagent's session ID to give the DataLayerSubagent access to the authentication findings. Why is this approach wrong?",
+      "options": [
+        "The --resume flag requires a session name created by the user, not a session ID from a subagent spawn; using a subagent session ID causes a schema validation error.",
+        "Subagents have isolated context - the DataLayerSubagent cannot inherit another subagent's session history via --resume. The coordinator must explicitly pass the AuthSubagent's findings in the DataLayerSubagent's Task tool prompt.",
+        "Using --resume in a multi-agent system causes the SDK to merge session histories from both subagents, creating context conflicts that degrade the DataLayerSubagent's performance.",
+        "The --resume flag is only valid when used by the coordinator itself to restore its own session; passing it to a subagent is not a supported pattern."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Subagents have ISOLATED context - they do not inherit other agents' conversation histories via any mechanism including --resume. --resume is for the user to continue their own prior session, not a tool for cross-agent context sharing. The coordinator must explicitly pass all relevant context in the Task tool prompt when spawning each subagent. This is a fundamental property of the hub-and-spoke multi-agent pattern: context flows down through explicit prompt parameters, not automatic session inheritance.",
+      "domain": 1
+    },
+    {
+      "id": "dp-12",
+      "scenario": "developer-productivity",
+      "question": "The team wants a custom `/audit-dependencies` command available to all developers who clone the project, which runs a structured dependency audit using the agent. Where should this command be defined?",
+      "options": [
+        "~/.claude/commands/, so it is available system-wide to the developer who creates it.",
+        ".claude/commands/, so it is version-controlled and available to all developers upon cloning the repository.",
+        ".claude/skills/, with a SKILL.md frontmatter defining context: fork and the required tool set.",
+        "Root CLAUDE.md using a custom command block syntax so it loads automatically with project context."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Project-scoped custom commands live in .claude/commands/ and are version-controlled, making them available to all developers automatically when they clone the repository. User-scoped commands in ~/.claude/commands/ are personal only and not shared. Skills in .claude/skills/ are a related but distinct mechanism \u2014 they support on-demand invocation with isolated subagent context, but the question asks specifically about a shared team command.",
+      "domain": 3
+    },
+    {
+      "id": "dp-13",
+      "scenario": "developer-productivity",
+      "question": "A developer productivity skill is defined in `.claude/skills/explore-module.md` with `context: fork` in its SKILL.md frontmatter. A developer invokes this skill to explore a legacy authentication module. What is the primary effect of the `context: fork` setting?",
+      "options": [
+        "The skill runs in a separate OS process with its own memory space, preventing any shared state with the main session.",
+        "The skill executes in an isolated sub-agent, preventing its verbose exploration output from polluting the main session context.",
+        "The skill forks the current session history into a new branch so changes can be rolled back if the exploration produces errors.",
+        "The skill is invoked with a forked copy of the system prompt, allowing it to override the main agent's instructions."
+      ],
+      "correctAnswer": "B",
+      "explanation": "`context: fork` runs the skill in an isolated sub-agent. This means the verbose discovery output \u2014 file reads, grep results, intermediate reasoning \u2014 does not accumulate in the main session's context window. The sub-agent returns a summary to the main session, preserving main context quality. This mirrors the 'Explore subagent' pattern described in the domain knowledge: subagent delegation isolates verbose exploration output.",
+      "domain": 3
+    },
+    {
+      "id": "dp-14",
+      "scenario": "developer-productivity",
+      "question": "An organization uses an internal Jira instance for issue tracking and wants the developer productivity agent to be able to create, update, and query issues. A team member suggests building a custom MCP server from scratch. What guidance applies here?",
+      "options": [
+        "A custom MCP server is preferred because it allows the team to optimize tool descriptions specifically for their Jira configuration.",
+        "Choose an existing community MCP server for Jira over a custom implementation, since standard integrations are better served by maintained community tools.",
+        "Built-in SDK tools should be used instead of MCP servers for all external service integrations to reduce configuration overhead.",
+        "The integration should be implemented as a Bash tool call rather than an MCP server to avoid MCP connection latency."
+      ],
+      "correctAnswer": "B",
+      "explanation": "The domain knowledge explicitly states: 'Choose existing community MCP servers over custom implementations for standard integrations (e.g. Jira).' Community MCP servers for widely-used tools like Jira are maintained, tested, and kept up to date with API changes. Building a custom server from scratch for a standard integration introduces unnecessary maintenance burden and development cost.",
+      "domain": 2
+    },
+    {
+      "id": "dp-15",
+      "scenario": "developer-productivity",
+      "question": "A developer productivity agent's coordinator is running an extended multi-agent investigation. It has spawned and received results from 8 subagents over a long session. The coordinator begins its next turn and emits a Task call to spawn a 9th subagent, but the system returns an error: the coordinator's context window is near its limit. Which session management approach correctly handles this situation?",
+      "options": [
+        "Use --resume with the current session name to reload the session with a larger context window allocation.",
+        "Use fork_session to create an independent branch of the current coordinator state, then continue spawning subagents from the fork.",
+        "Use /compact to compress the coordinator's conversation history, preserving key findings while reducing token usage, then continue with the remaining subagent spawning.",
+        "Terminate the coordinator session, start a new session, and re-run all 8 prior subagents from scratch to rebuild the coordinator's findings."
+      ],
+      "correctAnswer": "C",
+      "explanation": "/compact compresses the coordinator's conversation history to reduce token usage while preserving key findings and session state, allowing the coordinator to continue its workflow without losing the results from the 8 completed subagents. --resume does not increase context allocation. fork_session creates an independent branch but does not resolve the token limit issue. Restarting from scratch wastes all prior work. /compact is specifically designed for this 'context filling up mid-session' scenario in extended agentic workflows.",
+      "domain": 1
+    },
+    {
+      "id": "cicd-1",
+      "scenario": "ci-cd-integration",
+      "question": "Your CI/CD pipeline runs Claude Code to review pull requests automatically. After deploying, you notice the pipeline intermittently hangs waiting for user input on certain PRs. Which flag should have been included in the pipeline invocation to prevent this?",
+      "options": [
+        "--output-format json",
+        "--resume <session-name>",
+        "-p / --print",
+        "--no-interactive"
+      ],
+      "correctAnswer": "C",
+      "explanation": "The -p / --print flag enables non-interactive mode, which prevents Claude Code from pausing to wait for user input during automated pipeline runs. Without it, Claude Code may hang expecting interactive responses, which is especially problematic in CI environments with no human at the terminal.",
+      "domain": 3
+    },
+    {
+      "id": "cicd-2",
+      "scenario": "ci-cd-integration",
+      "question": "A team wants their CI pipeline to post inline PR comments by parsing Claude Code's findings programmatically. Which combination of flags produces machine-parseable, schema-compliant output best suited for this use case?",
+      "options": [
+        "--output-format markdown and --verbose",
+        "--output-format json combined with --json-schema",
+        "-p alone, since print mode outputs structured text by default",
+        "--stream-json to receive findings incrementally as the review runs"
+      ],
+      "correctAnswer": "B",
+      "explanation": "--output-format json combined with --json-schema produces structured, schema-compliant JSON output that a downstream script can reliably parse for field-level access (e.g., file path, line number, severity) to generate inline PR comments. Using only -p or markdown output does not guarantee machine-parseable structure.",
+      "domain": 3
+    },
+    {
+      "id": "cicd-3",
+      "scenario": "ci-cd-integration",
+      "question": "Your CI review job runs on every commit to main. Developers complain that Claude Code flags the same well-known local workaround pattern as a bug in every run, creating noise. According to best practices for reducing false positives, what is the MOST effective prompt engineering change?",
+      "options": [
+        "Add the instruction 'only report high-confidence findings' to the system prompt",
+        "Add the instruction 'be conservative when flagging issues' to the system prompt",
+        "Define explicit categorical criteria specifying which issue types to report (e.g., bugs, security) versus which to skip (e.g., known local patterns, minor style)",
+        "Increase the temperature setting so Claude is less likely to repeat the same finding"
+      ],
+      "correctAnswer": "C",
+      "explanation": "Explicit categorical criteria that define which issue types to report versus skip outperform vague instructions like 'be conservative' or 'only report high-confidence findings.' Vague guidance does not reliably suppress specific false-positive categories, while explicit criteria give Claude a deterministic basis for inclusion/exclusion decisions.",
+      "domain": 4
+    },
+    {
+      "id": "cicd-4",
+      "scenario": "ci-cd-integration",
+      "question": "Your CI pipeline uses Claude Code for automated PR reviews. The review output tool has a `severity` field defined as a required enum with values ['critical', 'high', 'medium', 'low']. Auditors report that Claude occasionally populates `severity` with values like 'informational' and 'suggestion' that are not in the enum. According to tool_use with JSON schemas, how does this happen and what is the correct fix?",
+      "options": [
+        "This cannot happen with tool_use - JSON schema enums are strictly enforced, so the model can only return values in the defined set. The values seen must be from a different field.",
+        "tool_use with JSON schemas eliminates syntax errors but does NOT prevent semantic errors; the model may generate plausible-sounding values that violate the enum constraint. The fix is to add a validation-retry loop that catches constraint violations and re-prompts with the error.",
+        "The JSON schema definition is missing a '$schema' declaration which disables enum enforcement; adding the declaration will make the constraint strict.",
+        "This happens because tool_choice is set to 'any' instead of the named tool; changing to a named tool_choice forces stricter schema adherence."
+      ],
+      "correctAnswer": "B",
+      "explanation": "tool_use with JSON schemas eliminates structural syntax errors (wrong field names, wrong types) but does NOT prevent semantic errors - the model can still generate values that are semantically wrong even when a schema is present. The correct fix is a validation-retry feedback loop: extract the finding, validate it against the enum, and if invalid, re-prompt Claude with an explicit error message ('severity must be one of: critical, high, medium, low') to elicit a corrected response. This loop pattern is the standard approach for catching schema constraint violations.",
+      "domain": 4
+    },
+    {
+      "id": "cicd-5",
+      "scenario": "ci-cd-integration",
+      "question": "The team wants to enforce consistent code review standards across all developers who clone the repository. They want Claude Code to always apply the same review criteria without manual setup per developer. Where should the review standards be documented to achieve this?",
+      "options": [
+        "~/.claude/CLAUDE.md so each developer can personalize it",
+        "~/.claude/commands/ as a user-scoped custom command",
+        ".claude/CLAUDE.md (project-level) committed to version control",
+        "A separate wiki page referenced verbally in onboarding"
+      ],
+      "correctAnswer": "C",
+      "explanation": "The project-level .claude/CLAUDE.md file is version-controlled and automatically shared with all developers who clone the repository. User-level (~/.claude/CLAUDE.md) files apply only to that individual and are not shared via version control, making them unsuitable for team-wide enforcement.",
+      "domain": 3
+    },
+    {
+      "id": "cicd-6",
+      "scenario": "ci-cd-integration",
+      "question": "Your pipeline generates test cases for new code using Claude Code and separately reviews the same code for bugs. A senior engineer suggests using the same Claude Code session for both tasks to save time. Why is this approach problematic?",
+      "options": [
+        "Claude Code sessions cannot be reused across different task types in CI environments",
+        "The session that generated the test cases retains reasoning context from generation, making it less effective at independently identifying bugs in the same code",
+        "Reusing a session doubles token consumption because prior messages are re-sent on each request",
+        "Claude Code does not support sequential task execution within a single session"
+      ],
+      "correctAnswer": "B",
+      "explanation": "A model instance that generated code or tests retains its reasoning context and is less likely to question its own decisions when asked to review the same output. An independent review instance with no prior context provides a more objective and effective review. This is the self-review limitation described in multi-instance review best practices.",
+      "domain": 4
+    },
+    {
+      "id": "cicd-7",
+      "scenario": "ci-cd-integration",
+      "question": "Your CI pipeline uses Claude Code to review both TypeScript source files and Playwright test files. You want Claude to apply different review criteria depending on which type of file is being reviewed, without loading all criteria into every review run. Which Claude Code configuration feature best supports this?",
+      "options": [
+        "A single root CLAUDE.md with all criteria listed sequentially",
+        "Path-specific rules in .claude/rules/ files with YAML frontmatter glob patterns such as **/*.test.tsx",
+        "User-level ~/.claude/CLAUDE.md with conditional if/else blocks per file type",
+        "Separate .mcp.json configurations per file type stored in subdirectories"
+      ],
+      "correctAnswer": "B",
+      "explanation": "Path-specific rules files in .claude/rules/ with YAML frontmatter glob patterns (e.g., **/*.test.tsx) activate conditionally only when Claude is editing matching files. This reduces irrelevant context and token usage compared to loading all criteria universally, and works across directories \u2014 unlike directory-level CLAUDE.md files which are location-bound.",
+      "domain": 3
+    },
+    {
+      "id": "cicd-8",
+      "scenario": "ci-cd-integration",
+      "question": "The CI pipeline sends 500 PRs through nightly test-case generation runs. The team wants to minimize cost without latency requirements for these overnight jobs. Which API feature is MOST appropriate?",
+      "options": [
+        "Streaming API with chunked responses to reduce per-token billing",
+        "Message Batches API, which provides up to 50% cost savings with a processing window of up to 24 hours",
+        "Parallel Claude Code instances with --print mode to maximize throughput",
+        "Extended thinking mode, which reduces the number of API calls needed per PR"
+      ],
+      "correctAnswer": "B",
+      "explanation": "The Message Batches API is specifically designed for high-volume, non-time-sensitive workloads like overnight test generation. It offers up to 50% cost savings and a processing window of up to 24 hours. It is not appropriate for blocking workflows requiring real-time results, but overnight nightly runs fit perfectly within its design parameters.",
+      "domain": 4
+    },
+    {
+      "id": "cicd-9",
+      "scenario": "ci-cd-integration",
+      "question": "Your CI pipeline generates test cases for new functions using Claude Code. The pipeline currently produces tests with reasonable coverage. A tech lead proposes using the same Claude Code session to then review those generated tests for quality issues. Why does the domain knowledge specifically recommend against this self-review pattern?",
+      "options": [
+        "Using the same session for generation and review doubles the token consumption because prior messages are re-sent on each request, making it prohibitively expensive.",
+        "Claude Code sessions cannot switch between generation and review tasks within the same session due to system prompt constraints.",
+        "The session that generated the tests retains the reasoning context from generation and is less likely to critically evaluate its own output; an independent review session with no generation context provides more objective quality assessment.",
+        "Self-review sessions always produce duplicate findings because the model repeats the same analysis twice within the same context window."
+      ],
+      "correctAnswer": "C",
+      "explanation": "Multi-instance review (independent generator and reviewer) is explicitly preferred over self-review. A model instance that generated tests retains its reasoning context and tends to validate rather than critique its own decisions - it has already 'committed' to those choices. An independent review instance with no generation context approaches the tests fresh and is more likely to identify quality issues, gaps, or incorrect assumptions. This is why CI/CD pipelines should use separate sessions for generation and review tasks.",
+      "domain": 4
+    },
+    {
+      "id": "cicd-10",
+      "scenario": "ci-cd-integration",
+      "question": "Your CI pipeline collects 800 PR review findings over a month. You analyze them and find that 'potential null dereference' accounts for 60% of all findings but developers dismiss 73% of those as false positives. Which prompt engineering approach most directly reduces these false positives while preserving detection of genuine null dereferences?",
+      "options": [
+        "Add the instruction 'only report null dereference findings when you are highly confident' to the system prompt.",
+        "Add the instruction 'be conservative when flagging potential null dereferences' to the system prompt.",
+        "Provide 2-4 few-shot examples that show acceptable null-safe patterns (optional chaining, null checks) being correctly classified as NOT a null dereference, with explicit reasoning for each classification.",
+        "Switch from a text-based review prompt to tool_use with a JSON schema that includes a 'confidence' field, and filter out results below 0.8 confidence."
+      ],
+      "correctAnswer": "C",
+      "explanation": "Few-shot examples targeting the specific false-positive category are the most effective technique for reducing false positives. Examples that demonstrate a null-safe pattern (e.g., optional chaining like `obj?.field`) being correctly classified as NOT a vulnerability - with explicit reasoning - teach the model how to distinguish genuine issues from acceptable patterns. Vague instructions like 'be conservative' or 'high confidence only' are explicitly called out as ineffective compared to explicit categorical criteria shown by example. The confidence field approach addresses output format, not classification quality.",
+      "domain": 4
+    },
+    {
+      "id": "cicd-11",
+      "scenario": "ci-cd-integration",
+      "question": "Your CI pipeline prompts Claude to extract structured review findings using a tool with required fields including category, description, and resolution. After deployment, you observe that Claude sometimes fills the category field with invented values not present in the source code diff, apparently to satisfy the required field constraint. What schema design change best addresses this?",
+      "options": [
+        "Switch from tool_use to raw JSON mode so the model has more flexibility in field population",
+        "Make the category field nullable so the model can omit it when no genuine category can be determined, preventing fabrication",
+        "Add more examples of valid category values to the tool description so the model chooses correctly",
+        "Increase max_tokens so the model has enough space to reason about the correct category before filling the field"
+      ],
+      "correctAnswer": "B",
+      "explanation": "When required fields cannot be reliably populated from available source content, models fabricate values to satisfy the schema constraint. Making the field nullable allows the model to omit it when no genuine value exists rather than inventing one. This is a key schema design principle: nullable fields prevent fabrication on fields that may legitimately have no value in a given context.",
+      "domain": 4
+    },
+    {
+      "id": "cicd-12",
+      "scenario": "ci-cd-integration",
+      "question": "The pipeline occasionally produces review findings where the stated severity totals in a summary section don't match the count of individual findings listed. You need to detect these discrepancies automatically. Which structured output technique addresses this?",
+      "options": [
+        "Set tool_choice to the exact reporting tool name to force schema compliance on every field",
+        "Add a self-correction flow that extracts both a 'calculated_total' (derived from individual findings) and a 'stated_total' field, then flags discrepancies between them",
+        "Use few-shot examples that include only findings with correct summary totals so the model learns to match them",
+        "Enable extended thinking so the model re-counts findings before writing the summary"
+      ],
+      "correctAnswer": "B",
+      "explanation": "Self-correction flows extract both a 'calculated_total' (derived by counting individual findings) and a 'stated_total' (as written by the model) and compare them. This catches semantic errors \u2014 wrong field values or totals that don't sum \u2014 which schema enforcement via tool_use alone cannot prevent, since tool_use guarantees structural compliance but not semantic correctness.",
+      "domain": 4
+    },
+    {
+      "id": "cicd-13",
+      "scenario": "ci-cd-integration",
+      "question": "Your CI pipeline runs an automated review on every PR. The review tool schema includes a required `suggested_fix` field. After analyzing 200 PRs, you discover that for findings categorized as 'architecture violations', the `suggested_fix` field often contains generic text like 'Refactor according to architectural guidelines' that provides no actionable information. What schema design change best addresses this fabrication of uninformative required-field values?",
+      "options": [
+        "Change `suggested_fix` to an array of strings so the model can return multiple suggestions when it is uncertain about the right fix.",
+        "Make `suggested_fix` nullable so the model can return null when it cannot determine a specific actionable fix, preventing fabrication of generic placeholders to satisfy the required constraint.",
+        "Add an enum constraint to `suggested_fix` with a list of pre-approved refactoring suggestions so the model must choose a specific option.",
+        "Add a `fix_confidence` float field alongside `suggested_fix` and filter out fixes below 0.6 confidence in post-processing."
+      ],
+      "correctAnswer": "B",
+      "explanation": "When required fields cannot be reliably populated with genuine content, models fabricate plausible-looking but useless values to satisfy the schema constraint. Making `suggested_fix` nullable allows the model to return null when no specific actionable fix can be determined - this is more honest and useful than a generic placeholder. Nullable fields prevent fabrication on fields that may legitimately have no value in a given context. The confidence field approach (option D) adds complexity without preventing the fabrication itself.",
+      "domain": 4
+    },
+    {
+      "id": "cicd-14",
+      "scenario": "ci-cd-integration",
+      "question": "A team wants to add a custom /review-pr command that is available to all engineers via Claude Code when they clone the project repository. The command should run a standardized PR review workflow. Where should this command be stored?",
+      "options": [
+        "~/.claude/commands/ on each developer's local machine",
+        ".claude/commands/ in the project repository, committed to version control",
+        ".claude/skills/ with a SKILL.md frontmatter defining context: fork",
+        "~/.claude/CLAUDE.md as a command alias block"
+      ],
+      "correctAnswer": "B",
+      "explanation": "Project-scoped custom commands stored in .claude/commands/ are version-controlled and automatically available to all developers when they clone the repository. User-scoped commands in ~/.claude/commands/ are personal only and not shared. Skills (.claude/skills/) are a different mechanism for on-demand parameterized invocation, not standard project commands.",
+      "domain": 3
+    },
+    {
+      "id": "cicd-15",
+      "scenario": "ci-cd-integration",
+      "question": "The CI system uses the Message Batches API to run nightly review jobs. An engineer proposes also using it for pre-merge blocking checks that must complete before a PR can be merged. Why is this proposal problematic?",
+      "options": [
+        "The Message Batches API does not support the --output-format json flag required for inline PR comments",
+        "The Message Batches API has a processing window of up to 24 hours with no latency SLA, making it unsuitable for blocking workflows that require real-time results",
+        "The Message Batches API cannot process multi-file PRs and is limited to single-document inputs",
+        "The Message Batches API requires a separate API key with elevated permissions not available to CI service accounts"
+      ],
+      "correctAnswer": "B",
+      "explanation": "The Message Batches API is explicitly not appropriate for blocking workflows or anything requiring real-time results. Its processing window of up to 24 hours means a PR could sit blocked indefinitely. It is designed for non-time-sensitive background workloads like overnight reports, weekly audits, and nightly test generation \u2014 not pre-merge gates.",
+      "domain": 4
+    },
+    {
+      "id": "sde-1",
+      "scenario": "structured-data-extraction",
+      "question": "Your structured data extraction pipeline processes insurance claims over long multi-turn sessions. After extracting data from 25 claim documents in a session, the pipeline begins returning approximate values like 'approximately $12,000' instead of the specific amounts (e.g., '$11,847.50') extracted from documents earlier in the session. What is the most likely cause and the correct mitigation?",
+      "options": [
+        "The model's arithmetic is degrading due to accumulated computation; switch to a larger model variant with better numerical reasoning.",
+        "Progressive summarization is compressing earlier conversation turns and converting exact monetary amounts into approximate ranges; extract transactional facts into a persistent 'case facts' block outside summarized history to preserve exact values.",
+        "The tool_use schema does not enforce decimal precision; add a JSON schema constraint requiring two decimal places to prevent rounding.",
+        "The 'lost in the middle' effect is causing middle-session extraction results to be ignored; restructure the prompt to place all extraction results at the beginning of each turn."
+      ],
+      "correctAnswer": "B",
+      "explanation": "Progressive summarization is specifically risky for numerical values, amounts, and dates because compression converts exact figures into vague approximations ('approximately $12,000') rather than preserving them precisely. The correct mitigation is to extract transactional facts (exact amounts, claim IDs, dates) into a persistent 'case facts' block maintained outside summarized conversation history, ensuring exact values are never compressed. This block is never summarized and remains available throughout the session.",
+      "domain": 5
+    },
+    {
+      "id": "sde-2",
+      "scenario": "structured-data-extraction",
+      "question": "Your extraction pipeline processes medical claims and stores findings across a multi-turn session. After 30 turns extracting from a batch of claims, you observe that specific claim IDs and procedure codes extracted in the first 10 turns are no longer referenced accurately in later turns - the agent describes them as 'a claim for a surgical procedure' instead of 'claim CLM-2847 for procedure code 27447'. What persistence strategy prevents this specific degradation?",
+      "options": [
+        "Use /compact at turn 15 to compress the conversation, which preserves structured fields while reducing token count.",
+        "Switch to progressive summarization after every 10 turns so earlier claims are summarized but their key fields remain accessible.",
+        "Maintain a persistent 'case facts' block outside summarized conversation history containing exact claim IDs, procedure codes, amounts, and dates - appended to each turn so the model always has access to precise values.",
+        "Restart the session every 15 claims and pass a plain-text summary of all prior extractions to maintain continuity."
+      ],
+      "correctAnswer": "C",
+      "explanation": "A persistent 'case facts' block maintained outside summarized history is the correct solution for preserving exact transactional values (claim IDs, procedure codes, amounts, dates) across long extraction sessions. This block is never compressed or summarized - it contains the precise structured facts that must remain verbatim throughout the session. Progressive summarization and /compact both risk converting exact values into approximate descriptions. Restarting sessions loses accumulated context and is operationally expensive.",
+      "domain": 5
+    },
+    {
+      "id": "sde-3",
+      "scenario": "structured-data-extraction",
+      "question": "You are designing a schema for extracting medical diagnosis codes from clinical notes. Some notes contain no diagnosis code, but your JSON schema marks the `diagnosis_code` field as required. What is the recommended pattern to prevent the model from fabricating a value when none is present in the source document?",
+      "options": [
+        "Add an instruction in the system prompt: 'If no diagnosis code is present, use the string N/A'",
+        "Make the `diagnosis_code` field nullable in the schema so the model can return null when no value is extractable",
+        "Set tool_choice to \"auto\" so the model skips the tool call entirely when no diagnosis code is found",
+        "Add a separate boolean field `has_diagnosis_code` and instruct the model to only populate `diagnosis_code` when that flag is true"
+      ],
+      "correctAnswer": "B",
+      "explanation": "Nullable fields are the recommended pattern to prevent the model from fabricating values to satisfy required fields. When a field is marked required but not nullable, the model may invent a plausible-looking but incorrect value. Allowing null explicitly signals that absence of a value is a valid, expected outcome. The system-prompt workaround with \"N/A\" is less reliable and requires downstream parsing logic to distinguish real codes from sentinels.",
+      "domain": 4
+    },
+    {
+      "id": "sde-4",
+      "scenario": "structured-data-extraction",
+      "question": "Your batch extraction pipeline processes 10,000 lease agreements overnight to populate a real estate database. One document category \u2014 handwritten scanned leases \u2014 consistently fails extraction with malformed JSON errors. When you retry these requests with error feedback appended to the prompt, the failures persist. What is the most likely diagnosis?",
+      "options": [
+        "The retry-with-error-feedback mechanism only works for semantic errors, not structural JSON errors",
+        "The required information is absent from the source document because OCR quality is too low for the model to extract reliably \u2014 retries are ineffective in this case",
+        "The Message Batches API does not support retries; you must resubmit the entire batch from scratch",
+        "The system prompt is too long, causing the model to lose track of the JSON schema instructions on these specific documents"
+      ],
+      "correctAnswer": "B",
+      "explanation": "Retries with error feedback are effective for format mismatches and structural output errors caused by the model misunderstanding the schema. However, when the required information is simply absent or unreadable from the source document (e.g., poor OCR from handwritten scans), retrying cannot manufacture information that isn't there. This is a data quality problem, not a prompt or schema problem.",
+      "domain": 4
+    },
+    {
+      "id": "sde-5",
+      "scenario": "structured-data-extraction",
+      "question": "Your extraction system processes documents using the Message Batches API. A product manager asks why extracted data isn't appearing in the dashboard within 30 seconds of document upload. Which characteristic of the Message Batches API explains this behavior?",
+      "options": [
+        "The Message Batches API requires a minimum batch size of 100 documents before processing begins",
+        "The Message Batches API has a processing window of up to 24 hours with no latency SLA, making it unsuitable for blocking or real-time workflows",
+        "The Message Batches API processes requests in FIFO order, so early documents complete quickly while later ones are delayed",
+        "The Message Batches API must validate all JSON schemas in the batch before processing any single request, causing a startup delay"
+      ],
+      "correctAnswer": "B",
+      "explanation": "The Message Batches API offers 50% cost savings but explicitly provides no latency SLA and a processing window of up to 24 hours. It is designed for overnight reports, nightly batch jobs, and weekly audits \u2014 not for blocking or real-time workflows like populating a live dashboard. For the dashboard use case, standard synchronous API calls should be used instead.",
+      "domain": 4
+    },
+    {
+      "id": "sde-6",
+      "scenario": "structured-data-extraction",
+      "question": "You are writing few-shot examples for an extraction prompt that pulls contract terms from legal documents. The model is producing too many false positives \u2014 flagging standard boilerplate clauses as non-standard risk terms. Which few-shot example design most effectively reduces this?",
+      "options": [
+        "Add 8\u201310 examples covering as many document types as possible to maximize generalization",
+        "Include 2\u20134 targeted examples that explicitly show a standard boilerplate clause being evaluated and correctly classified as NOT a risk term, with reasoning",
+        "Add a system prompt instruction: 'Only report high-confidence findings and be conservative about flagging standard clauses'",
+        "Use chain-of-thought prompting without examples, asking the model to reason step-by-step before classifying each clause"
+      ],
+      "correctAnswer": "B",
+      "explanation": "Few-shot examples that demonstrate ambiguous-case handling \u2014 specifically showing a standard clause being correctly classified as NOT a risk term with explicit reasoning \u2014 are the most effective technique for reducing false positives. Vague instructions like 'be conservative' or 'only report high-confidence findings' are demonstrably less effective than explicit categorical criteria shown by example. 8\u201310 examples add noise; 2\u20134 targeted examples for the ambiguous cases are the recommended pattern.",
+      "domain": 4
+    },
+    {
+      "id": "sde-7",
+      "scenario": "structured-data-extraction",
+      "question": "Your extraction pipeline has been running for three months. Accuracy reports show 97% overall extraction accuracy, but a compliance team audit discovers that date fields on a specific document subtype (amended addenda) are wrong 34% of the time. What does this situation illustrate about accuracy monitoring for extraction systems?",
+      "options": [
+        "The 97% aggregate accuracy metric masked poor performance on a specific document subtype \u2014 monitoring must be stratified by document type and field segment",
+        "The model needs extended thinking enabled so it can reason more carefully about date formats on complex documents",
+        "The JSON schema for date fields should use ISO 8601 format constraints to prevent formatting errors",
+        "The amended addenda subtype should be excluded from automation and routed entirely to human review"
+      ],
+      "correctAnswer": "A",
+      "explanation": "Aggregate accuracy metrics can mask poor performance on specific document types or field categories. A 97% overall accuracy figure is misleading if a particular segment has a 34% error rate. The correct approach is stratified random sampling across document types AND field segments, with field-level confidence scores calibrated against labeled validation sets, before automating any extraction pathway. Routing all addenda to humans is a workaround, not a solution \u2014 accuracy by segment must be validated first.",
+      "domain": 4
+    },
+    {
+      "id": "sde-8",
+      "scenario": "structured-data-extraction",
+      "question": "You are building an extraction agent that pulls data from long policy documents. Tool results from a `fetch_document_section` tool return 40+ fields per call, but downstream processing only uses 5. After several tool calls, you notice the model's extraction quality degrades for fields mentioned in the middle of the accumulated context. What is the most direct mitigation?",
+      "options": [
+        "Increase the model's context window by upgrading to a larger Claude model variant",
+        "Trim verbose tool outputs to only the 5 relevant fields before they are appended to the conversation history, preventing disproportionate token accumulation",
+        "Place all tool results at the beginning of the conversation turn so they are processed in the most reliable position",
+        "Enable progressive summarization after every 3 tool calls to compress accumulated tool results"
+      ],
+      "correctAnswer": "B",
+      "explanation": "Tool results accumulate tokens disproportionately to their relevance when they return far more fields than needed. The recommended pattern is to trim verbose tool outputs to only the relevant fields before they are appended to the conversation history. This directly prevents token bloat that contributes to the 'lost in the middle' effect, where models reliably process beginning and end of context but may miss content in middle sections.",
+      "domain": 5
+    },
+    {
+      "id": "sde-9",
+      "scenario": "structured-data-extraction",
+      "question": "Your extraction system processes invoices and stores critical facts like invoice numbers, amounts, and due dates across a multi-turn conversation. After 20+ turns of extracting from a long invoice batch, the model begins referencing 'typical invoice amounts' rather than the specific values extracted earlier. What persistence strategy best prevents this degradation?",
+      "options": [
+        "Use /compact at the start of every 5th turn to manage context size proactively",
+        "Extract transactional facts (amounts, dates, invoice IDs) into a persistent 'case facts' block maintained outside the summarized conversation history",
+        "Reduce the number of invoices processed per session by starting a fresh session every 10 invoices",
+        "Switch to progressive summarization so earlier turns are compressed but numerically exact values are preserved"
+      ],
+      "correctAnswer": "B",
+      "explanation": "Progressive summarization is specifically risky for numerical values, dates, and amounts because they tend to be condensed into vague summaries ('several invoices in the $5,000\u2013$10,000 range') rather than preserved exactly. The correct pattern is to extract transactional facts into a dedicated persistent 'case facts' block that exists outside summarized history and is never compressed, ensuring exact values are available throughout the session.",
+      "domain": 5
+    },
+    {
+      "id": "sde-10",
+      "scenario": "structured-data-extraction",
+      "question": "Your extraction pipeline returns findings in JSON. You want to track which specific text patterns in source documents triggered each extraction finding, in order to build a systematic false-positive dismissal workflow. Which output schema field design supports this goal?",
+      "options": [
+        "Add a `confidence_score` float field (0.0\u20131.0) to each finding so low-confidence extractions can be filtered",
+        "Add a `detected_pattern` field to each finding that records the specific text construct or phrase that triggered the extraction",
+        "Add a `source_page` integer field so reviewers know where in the document to look for context",
+        "Add an `extraction_timestamp` field so findings can be correlated with model version deployments"
+      ],
+      "correctAnswer": "B",
+      "explanation": "A `detected_pattern` field that tracks which specific code constructs or text patterns trigger each finding enables systematic false-positive dismissal analysis \u2014 teams can identify that a particular phrase always produces an incorrect extraction and create suppression rules. `confidence_score` helps with routing but doesn't explain *why* something was flagged. `source_page` aids human review but doesn't enable programmatic pattern-based dismissal.",
+      "domain": 5
+    },
+    {
+      "id": "sde-11",
+      "scenario": "structured-data-extraction",
+      "question": "You need to extract a `category` field from documents where the category is usually one of five known values, but occasionally documents describe a novel category not in your predefined list. Which schema design best handles this extensibility requirement?",
+      "options": [
+        "Define `category` as a free-text string field with no constraints, and post-process the output to map values to known categories",
+        "Define `category` as an enum with the five known values plus an 'other' option, and add a separate `category_detail` string field for describing novel categories",
+        "Define `category` as an enum with only the five known values, and instruct the model in the system prompt to choose the closest match for novel cases",
+        "Define `category` as an array of strings so the model can return multiple possible classifications when uncertain"
+      ],
+      "correctAnswer": "B",
+      "explanation": "The enum + 'other' + detail string pattern is the recommended approach for extensible categorization. It provides the reliability of a closed enum for known values (preventing free-form variations of standard terms) while the 'other' option with a companion `category_detail` field gracefully captures genuinely novel categories without forcing the model to fabricate a match. A fully free-text field sacrifices consistency for known categories.",
+      "domain": 4
+    },
+    {
+      "id": "sde-12",
+      "scenario": "structured-data-extraction",
+      "question": "Your extraction system synthesizes data from three source documents per case: a primary application, a supporting evidence file, and an adjuster's notes. After synthesis, downstream reviewers report they cannot tell which extracted claim originated from which source document. What architectural fix addresses this?",
+      "options": [
+        "Add a `source_document` field to each extracted claim that is populated by the synthesis agent with the originating document name",
+        "Run three independent extraction passes (one per document) and merge the outputs, relying on field uniqueness to indicate source",
+        "Store all three source documents in a single combined context window so the model always has full provenance access",
+        "Use a PostToolUse hook to annotate each tool result with its source document identifier before the model processes it"
+      ],
+      "correctAnswer": "A",
+      "explanation": "Source attribution is lost during summarization when findings are compressed without claim-source mappings. The synthesis agent must explicitly preserve and merge structured claim-source mappings as part of its output schema \u2014 adding a `source_document` field to each extracted claim ensures provenance travels with the data. Running independent passes and merging by field uniqueness is fragile and fails when the same field appears in multiple documents with different values.",
+      "domain": 5
+    },
+    {
+      "id": "sde-13",
+      "scenario": "structured-data-extraction",
+      "question": "Your extraction system encounters a case where the same statistic \u2014 a claimant's reported annual income \u2014 appears in two source documents with different values ($82,000 in the application and $79,500 in the tax record). How should the extraction system handle this conflict?",
+      "options": [
+        "Use the value from the most recently dated document, as it is likely the most accurate",
+        "Average the two values and extract $80,750 as the best estimate of true income",
+        "Annotate both values with their source attribution and surface the conflict for human review rather than arbitrarily selecting one",
+        "Select the higher value to avoid underestimating the claimant's income in the downstream system"
+      ],
+      "correctAnswer": "C",
+      "explanation": "When conflicting statistics appear from credible sources, the correct approach is to annotate each value with its source attribution and surface the conflict explicitly, rather than arbitrarily selecting one value. Automatically selecting the most recent, the average, or the higher value all introduce silent errors that downstream systems cannot detect or audit. The conflict itself is meaningful data that reviewers need to resolve.",
+      "domain": 5
+    },
+    {
+      "id": "sde-14",
+      "scenario": "structured-data-extraction",
+      "question": "You are running a nightly extraction job using the Message Batches API. Some documents are oversized and their batch requests fail. What is the correct resubmission strategy?",
+      "options": [
+        "Resubmit the entire batch with a lower max_tokens parameter so all documents are processed within limits",
+        "Identify the failed items by their custom_id fields, chunk the oversized documents, and resubmit only those failed items with modifications",
+        "Switch the oversized documents to synchronous API calls and merge the results with the successful batch output",
+        "Increase the batch timeout window to 48 hours so the API has more time to process oversized documents"
+      ],
+      "correctAnswer": "B",
+      "explanation": "The Message Batches API uses `custom_id` fields to correlate request/response pairs, which enables targeted resubmission of only the failed items rather than the entire batch. Oversized documents should be chunked and resubmitted with those modifications. Resubmitting the entire batch wastes the 50% cost savings benefit and reprocesses documents that already succeeded. There is no 48-hour timeout extension option \u2014 the processing window is up to 24 hours.",
+      "domain": 4
+    },
+    {
+      "id": "sde-15",
+      "scenario": "structured-data-extraction",
+      "question": "After running your extraction pipeline for a month, you want to establish ongoing accuracy measurement without reviewing every extracted document manually. Which sampling strategy provides the most reliable signal for detecting accuracy regressions on high-confidence extractions?",
+      "options": [
+        "Review all extractions where confidence score falls below 0.7 \u2014 low-confidence extractions are where errors occur most frequently",
+        "Perform stratified random sampling of high-confidence extractions across document types and field segments, comparing them against ground-truth labels",
+        "Sample 1% of total extractions uniformly at random and calculate overall accuracy from that sample",
+        "Review only the extractions that triggered downstream system validation errors, as these represent confirmed failures"
+      ],
+      "correctAnswer": "B",
+      "explanation": "Stratified random sampling of high-confidence extractions is the recommended ongoing measurement strategy. Low-confidence extractions are already flagged for review; the dangerous failure mode is high-confidence *wrong* extractions that pass through unchecked. Stratifying by document type AND field segment prevents the aggregate accuracy masking problem (as seen in Question 7). Uniform 1% random sampling and error-triggered reviews both under-sample the high-confidence pathway where silent errors accumulate.",
+      "domain": 4
+    }
+  ]
+}
